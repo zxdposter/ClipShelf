@@ -161,6 +161,22 @@ struct ClipboardSearchTests {
         }
     }
 
+    @Test @MainActor func imageBackfillBatchesIndexUpdatesAndFlushesTheLastResult() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let service = ImageTextService(cacheURL: directory.appendingPathComponent("ocr.sqlite"),
+                                       recognize: { _ in "receipt" })
+        let index = ImageBatchIndex()
+        let model = ClipboardModel(demo: true, preferences: isolatedPreferences(), searchIndex: index, imageTextService: service)
+        let pictures = (1...5).map { image(UInt8($0)) }
+        model.history = History(clips: pictures)
+        await model.waitForImageText()
+        let batches = await index.batches
+        #expect(batches.count < pictures.count)
+        #expect(batches.last == Set(pictures.map(\.fingerprint)))
+        #expect(try await service.cachedTexts().count == pictures.count)
+    }
+
     @Test @MainActor func imageTextAddsMatchesWithoutResettingCurrentSearchFocus() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -535,6 +551,14 @@ private final class ImageRecognitionProbe: @unchecked Sendable {
     }
     let editor = Editor()
     override func currentEditor() -> NSText? { editor }
+}
+
+private actor ImageBatchIndex: ClipboardSearchIndex {
+    private(set) var batches: [Set<String>] = []
+    func synchronize(clips: [Clip], imageTexts: [String: RecognizedImageText]) {
+        if !imageTexts.isEmpty { batches.append(Set(imageTexts.keys)) }
+    }
+    func search(_ query: String) -> Set<UUID> { [] }
 }
 
 private actor FailingIndex: ClipboardSearchIndex {

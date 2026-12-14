@@ -44,6 +44,8 @@ final class ClipboardModel: ObservableObject {
         let revision = searchRevision
         searchTask?.cancel()
         if indexChanged {
+            imageTextRefreshTask?.cancel()
+            imageTextRefreshTask = nil
             let clips = history.clips, texts = imageTexts
             indexRevision += 1
             let target = indexRevision
@@ -138,6 +140,7 @@ final class ClipboardModel: ObservableObject {
     private var failedImageTexts = Set<String>()
     private var imageTextCacheLoaded = false
     private var imageTextTask: Task<Void, Never>?
+    private var imageTextRefreshTask: Task<Void, Never>?
     private var imageTextStopped = false
     private var lastImageTextInteraction = ContinuousClock.now
     private(set) var imageTextError: String?
@@ -150,6 +153,20 @@ final class ClipboardModel: ObservableObject {
         ContinuousClock.now >= lastImageTextInteraction.advanced(by: .milliseconds(400)) && !searchPending &&
             (searchField?.currentEditor() as? NSTextView)?.hasMarkedText() != true
     }
+    private func scheduleImageTextRefresh() {
+        // Start the window at the first result so a long backfill still updates search.
+        guard imageTextRefreshTask == nil else { return }
+        imageTextRefreshTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(600))
+                while self?.imageTextCanUpdate == false {
+                    try await Task.sleep(for: .milliseconds(150))
+                }
+            } catch { return }
+            self?.scheduleSearch(indexChanged: true, preservingSelection: true)
+        }
+    }
+
     private func scheduleImageTextRecognition() {
         guard !locked, !imageTextStopped, imageTextService != nil, imageTextTask == nil else { return }
         let fingerprints = Set(history.clips.filter { $0.kind == .image }.map(\.fingerprint))
@@ -196,7 +213,7 @@ final class ClipboardModel: ObservableObject {
                     guard !Task.isCancelled else { return }
                     if let self, self.history.clips.contains(where: { $0.kind == .image && $0.fingerprint == clip.fingerprint }) {
                         self.imageTexts[clip.fingerprint] = result
-                        self.scheduleSearch(indexChanged: true, preservingSelection: true)
+                        self.scheduleImageTextRefresh()
                     }
                 } catch {
                     if Task.isCancelled || error is CancellationError { return }
@@ -209,6 +226,9 @@ final class ClipboardModel: ObservableObject {
                 do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
             }
             guard !Task.isCancelled, let self else { return }
+            if self.imageTextRefreshTask != nil {
+                self.scheduleSearch(indexChanged: true, preservingSelection: true)
+            }
             do { try await service.prune(keeping: Set(self.history.clips.filter { $0.kind == .image }.map(\.fingerprint))) }
             catch { self.imageTextError = error.localizedDescription }
         }
