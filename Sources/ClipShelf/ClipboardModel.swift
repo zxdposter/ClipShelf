@@ -305,7 +305,9 @@ final class ClipboardModel: ObservableObject {
     @Published var boardNameDraft = L("未命名")
     @Published var boardColorDraft = 1
     private var pendingBoardClipIDs: [UUID] = []
-    @Published var paused = false
+    @Published var paused = false {
+        didSet { if paused != oldValue { discardPendingCapture() } }
+    }
     @Published var message: String?
     @Published var selection = CardSelection()
     @Published private(set) var selectionScrollID: UUID?
@@ -490,6 +492,7 @@ final class ClipboardModel: ObservableObject {
     private var captureTask: Task<Void, Never>?
     private var timer: Timer?
     private var lastChange = 0
+    private var discardedChange: Int?
     private var pendingAt: Date?
     private var locked = false
     private let pasteboard: NSPasteboard
@@ -632,6 +635,17 @@ final class ClipboardModel: ObservableObject {
         RunLoop.main.add(timer, forMode: .common)
     }
 
+    private func discardPendingCapture() {
+        // A queued capture may still be hashing this change when collection resumes.
+        lastChange = pasteboard.changeCount
+        discardedChange = lastChange
+        pendingAt = nil
+    }
+
+    private func canCapture(_ change: Int) -> Bool {
+        !paused && !locked && change != discardedChange && pasteboard.changeCount == change
+    }
+
     func poll() {
         if Date() >= nextPrune { pruneExpired(); nextPrune = Date().addingTimeInterval(60) }
         let change = pasteboard.changeCount
@@ -660,6 +674,7 @@ final class ClipboardModel: ObservableObject {
         }
     }
     private func capturedContent(expectedChange: Int, source: NSRunningApplication?) -> CapturedContent? {
+        guard canCapture(expectedChange) else { return nil }
         let bundle = source?.bundleIdentifier ?? ""
         guard !preferences.excludes(bundle), let rawItems = pasteboard.pasteboardItems, !rawItems.isEmpty else { return nil }
         guard !rawItems.contains(where: { $0.types.contains(.init("local.clipshelf.credential")) }) else { return nil }
@@ -703,7 +718,7 @@ final class ClipboardModel: ObservableObject {
     func capture(expectedChange: Int, source: NSRunningApplication? = NSWorkspace.shared.frontmostApplication) async {
         guard let content = capturedContent(expectedChange: expectedChange, source: source) else { return }
         let clip = await Task.detached(priority: .utility) { content.clip() }.value
-        guard !locked, pasteboard.changeCount == expectedChange else { return }
+        guard canCapture(expectedChange) else { return }
         commitCaptured(clip)
     }
     private func commitCaptured(_ clip: Clip) {

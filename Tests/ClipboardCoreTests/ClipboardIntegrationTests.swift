@@ -160,6 +160,34 @@ struct ClipboardIntegrationTests {
     }
 
     @Test @MainActor
+    func pausingSkipsPendingAndImmediateCapturesButKeepsQueuedPastes() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let board = NSPasteboard(name: .init("ClipShelf-pause-\(UUID().uuidString)"))
+        defer { board.releaseGlobally(); try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("history.plist")
+        let model = ClipboardModel(pasteboard: board, storageURL: url, preferences: isolatedPreferences())
+        model.startStack(includeSelection: false)
+        board.clearContents(); board.setString("queued", forType: .string)
+        await model.capture(expectedChange: board.changeCount, source: nil)
+        board.clearContents(); board.setString("pending", forType: .string)
+        model.poll()
+        model.paused = true
+        board.clearContents(); board.setString("private", forType: .string)
+        #expect(model.prepareStackPaste())
+        #expect(board.string(forType: .string) == "queued")
+        #expect(model.stackIDs.isEmpty)
+        board.clearContents(); board.setString("still private", forType: .string)
+        await model.capture(expectedChange: board.changeCount, source: nil)
+        model.paused = false
+        #expect(!model.prepareStackPaste())
+        #expect(board.string(forType: .string) == "still private")
+        board.clearContents(); board.setString("resumed", forType: .string)
+        await model.capture(expectedChange: board.changeCount, source: nil)
+        #expect(await model.finishPendingStorage())
+        #expect(try History.load(from: url).clips.map(\.text) == ["resumed", "queued"])
+    }
+
+    @Test @MainActor
     func stackWritesNextItemAndDoesNotRecaptureItsOwnPaste() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let board = NSPasteboard(name: .init("ClipShelf-stack-\(UUID().uuidString)"))
