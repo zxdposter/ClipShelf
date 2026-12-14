@@ -157,7 +157,9 @@ Use **↑ ↓** to select a source suggestion or choose multiple apps from the f
 - **Files, folders, and image files** with an original path show it in the preview. Copy the path or click **Show in Finder**.
 - **Links** open with Space in a temporary web session with scrolling and back/forward navigation. This contacts the website without sharing your browser’s signed-in session.
 
-<img src="docs/images/image-preview-en.jpg" width="660" alt="Matching text highlighted in the enlarged image preview">
+In the development build, the preview follows the image’s aspect ratio. Large images scale to fit the space above the shelf.
+
+<img src="docs/images/image-preview-en.jpg" width="820" alt="Matching text highlighted in the enlarged image preview">
 
 </details>
 

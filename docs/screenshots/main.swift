@@ -178,7 +178,7 @@ import ClipboardCore
         model.filter = .image; model.query = "中文"; await model.waitForSearch()
         guard !model.imageTextHighlights(for: imageClip).isEmpty else { throw CocoaError(.featureUnsupported) }
         try await shot("image-search", shelf())
-        try await shot("image-preview", ClipPreview(clip: imageClip, model: model, close: {}), width: 660, height: 450)
+        try await shot("image-preview", ClipPreview(clip: imageClip, model: model, close: {}), width: 1000, height: 678)
         model.clearSearch(); model.searchShown = true
         model.selectedSourceIDs = Set(model.sourceApps.prefix(3).map(\.id))
         try await shot("source-filters", shelf())

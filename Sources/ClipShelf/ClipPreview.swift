@@ -10,33 +10,59 @@ struct ClipPreview: View {
     let close: () -> Void
     private var clipColor: ClipColor? { clip.kind == .color ? hexColorValue(clip.text).map { ClipColor(value: $0) } : nil }
     private var webURL: URL? { clip.kind == .link ? safeLinkURL(clip) : nil }
+    private var previewImage: NSImage? {
+        guard clip.kind == .image else { return nil }
+        if model.editingClipID == clip.id, let draft = model.imageDraft { return NSImage(data: draft) }
+        guard let data = clip.items.joined().first(where: { ["public.png", "public.tiff"].contains($0.type) })?.data else { return nil }
+        return NSImage(data: data)
+    }
+
+    static func fittedImageSize(_ image: CGSize, within space: CGSize) -> CGSize {
+        guard image.width > 0, image.height > 0, space.width > 0, space.height > 0 else { return .zero }
+        let scale = min(1, space.width / image.width, space.height / image.height)
+        return CGSize(width: image.width * scale, height: image.height * scale)
+    }
+
     var body: some View {
+        let image = previewImage
+        let editing = model.editingClipID == clip.id
+        let urls = filePreviewURLs(clip)
+        let fileHeight: CGFloat = urls.isEmpty ? 0 : (urls.count == 1 ? 34 : 56)
+        let reserved: CGFloat = 38 + fileHeight + (editing ? 42 : 0)
+        let space = model.imagePreviewSpace
+        let size = Self.fittedImageSize(image?.size ?? .zero, within: CGSize(width: space.width, height: max(1, space.height - reserved)))
+        let width = image == nil ? (webURL == nil ? 660 : 900) : max(editing ? 320 : 40, size.width)
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 Button(action: close) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     .accessibilityLabel(L("关闭预览"))
-                Label(clip.title ?? clip.kind.label, systemImage: clip.kind.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(ShelfDesign.accent)
-                Spacer()
+                if width >= 112 {
+                    Label(clip.title ?? clip.kind.label, systemImage: clip.kind.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(ShelfDesign.accent).lineLimit(1)
+                    Spacer()
+                }
+                if image != nil, !editing, width >= 200 {
+                    Text(Int64(clip.byteCount).formatted(.byteCount(style: .file))).font(.caption).foregroundStyle(.secondary)
+                }
                 if model.editingClipID == clip.id {
                     Button(L("取消")) { model.cancelTextEdit() }
                     Button(L("完成")) { model.finishTextEdit() }.disabled(model.removingBackground)
                 }
-            }.buttonStyle(.plain).padding(12)
+            }.buttonStyle(.plain).padding(.horizontal, image == nil ? 12 : 10).frame(height: image == nil ? 40 : 37)
             Divider()
-            if model.editingClipID == clip.id, clip.kind == .image, let data = model.imageDraft, let image = NSImage(data: data) {
+            if let image, editing {
                 HStack {
                     Button { model.rotateImage(clockwise: false) } label: { Image(systemName: "rotate.left") }.help(L("向左旋转"))
                     Button { model.rotateImage(clockwise: true) } label: { Image(systemName: "rotate.right") }.help(L("向右旋转"))
                     Button(L("移除背景")) { model.removeImageBackground() }
                     Button(L("恢复背景")) { model.imageDraft = model.imageOriginal }
-                }.disabled(model.removingBackground).padding(8)
-                if model.removingBackground { ProgressView(L("正在移除背景…")).controlSize(.small) }
-                Image(nsImage: image).resizable().scaledToFit().padding(12).frame(maxWidth: .infinity, maxHeight: .infinity)
+                }.disabled(model.removingBackground).frame(height: 42)
+                Image(nsImage: image).resizable().scaledToFit().frame(width: size.width, height: size.height)
+                    .overlay { if model.removingBackground { ProgressView(L("正在移除背景…")).controlSize(.small).padding(8).background(.regularMaterial) } }
             } else if model.editingClipID == clip.id {
                 TextEditor(text: $model.editDraft).font(.system(size: 14)).padding(8)
-            } else if clip.kind == .image, let data = clip.items.flatMap({ $0 }).first(where: { ["public.png", "public.tiff"].contains($0.type) })?.data,
-               let image = NSImage(data: data) {
-                HighlightedClipImage(image: image, highlights: model.imageTextHighlights(for: clip), selectionIdentity: clip.fingerprint).padding(12)
+            } else if let image {
+                HighlightedClipImage(image: image, highlights: model.imageTextHighlights(for: clip), selectionIdentity: clip.fingerprint)
+                    .frame(width: size.width, height: size.height)
             } else if let clipColor {
                 ColorClipPreview(color: clipColor)
             } else if clip.kind == .files, let url = previewFileURL(clip) {
@@ -47,17 +73,18 @@ struct ClipPreview: View {
                 ScrollView { Text(formattedClipText(clip)).font(.system(size: 14)).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .topLeading).padding(12) }
             }
-            Divider()
+            if image == nil || !urls.isEmpty { Divider() }
             if let clipColor {
                 ColorClipCodes(color: clipColor)
-            } else if !filePreviewURLs(clip).isEmpty {
-                FileClipLocation(urls: filePreviewURLs(clip)).padding(12)
-            } else {
+            } else if !urls.isEmpty {
+                FileClipLocation(urls: urls).padding(image == nil ? 12 : 8)
+            } else if image == nil {
                 Text([.text, .link, .color].contains(clip.kind) ? previewStatistics(clip.text) : Int64(clip.byteCount).formatted(.byteCount(style: .file).locale(Locale(identifier: AppLocalization.shared.language.rawValue))))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(12)
             }
-        }.frame(width: webURL == nil ? 660 : 900, height: webURL == nil ? 450 : 620).background(ShelfDesign.paper).tint(ShelfDesign.accent)
+        }.frame(width: width, height: image == nil ? (webURL == nil ? 450 : 620) : nil)
+            .background(ShelfDesign.paper).tint(ShelfDesign.accent)
     }
 }
 

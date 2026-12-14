@@ -157,7 +157,9 @@ xattr -dr com.apple.quarantine /Applications/ClipShelf.app
 - **文件、文件夹和图片文件**有原始路径时，预览中可选中路径复制，或点击「在 Finder 中显示」。
 - **链接**按空格会在临时网页会话中打开，可以滚动和前进后退，不共享浏览器登录状态。打开预览会访问目标网站。
 
-<img src="docs/images/image-preview-zh.jpg" width="660" alt="图片预览中高亮的中文搜索结果">
+开发版的图片预览按原图比例调整窗口，大图自动缩放到面板上方的可用空间。
+
+<img src="docs/images/image-preview-zh.jpg" width="820" alt="图片预览中高亮的中文搜索结果">
 
 </details>
 

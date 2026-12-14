@@ -9,6 +9,35 @@ import VisionKit
 @testable import ClipShelf
 
 struct PreviewTests {
+    @Test @MainActor func imagePreviewHugsWideTallAndSmallImages() throws {
+        let model = ClipboardModel(demo: true, preferences: isolatedPreferences())
+        model.imagePreviewSpace = CGSize(width: 900, height: 488)
+        for size in [CGSize(width: 1200, height: 400), CGSize(width: 320, height: 900), CGSize(width: 64, height: 64)] {
+            let image = NSImage(size: size)
+            image.lockFocus()
+            NSColor.blue.setFill()
+            CGRect(origin: .zero, size: size).fill()
+            image.unlockFocus()
+            let data = try #require(image.tiffRepresentation)
+            let clip = Clip(kind: .image, text: "Fixture", sourceName: "Test", sourceBundle: "",
+                            items: [[Representation(type: "public.tiff", data: data)]], identity: data)
+            let host = NSHostingView(rootView: ClipPreview(clip: clip, model: model, close: {}))
+            let expected = ClipPreview.fittedImageSize(size, within: CGSize(width: 900, height: 450))
+            let actual = host.fittingSize
+            #expect(abs(actual.width - expected.width) <= 1)
+            #expect(abs(actual.height - expected.height - 38) <= 1)
+        }
+    }
+
+    @Test @MainActor func fittedImagePreviewPreservesAspectAndNativeSize() {
+        let available = CGSize(width: 1400, height: 580)
+        #expect(ClipPreview.fittedImageSize(CGSize(width: 2400, height: 1200), within: available) == CGSize(width: 1160, height: 580))
+        #expect(ClipPreview.fittedImageSize(CGSize(width: 400, height: 1600), within: available) == CGSize(width: 145, height: 580))
+        let small = CGSize(width: 180, height: 90)
+        #expect(ClipPreview.fittedImageSize(small, within: available) == small)
+        #expect(ClipPreview.fittedImageSize(.zero, within: available) == .zero)
+    }
+
     @Test @MainActor func imagePreviewSelectsAndCopiesChineseAndEnglishText() async throws {
         try #require(ImageAnalyzer.isSupported)
         let image = NSImage(size: CGSize(width: 1000, height: 240))

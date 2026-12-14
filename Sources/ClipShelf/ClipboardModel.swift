@@ -351,6 +351,7 @@ final class ClipboardModel: ObservableObject {
     @Published var selection = CardSelection()
     @Published private(set) var selectionScrollID: UUID?
     @Published var previewID: UUID?
+    var imagePreviewSpace = CGSize(width: 1000, height: 678)
     @Published private(set) var copyContext: CopyContext?
     func showCopyContext(_ clip: Clip) {
         searchField?.window?.makeFirstResponder(nil)

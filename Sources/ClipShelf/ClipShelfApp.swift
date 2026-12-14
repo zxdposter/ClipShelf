@@ -517,6 +517,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         hiding = false
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main!
         restingFrame = ShelfGeometry.shown(in: screen.frame)
+        model.imagePreviewSpace = CGSize(width: max(1, screen.visibleFrame.width - 48),
+                                         height: max(1, screen.visibleFrame.maxY - restingFrame.maxY - 24))
         model.updateQuickPasteModifier(NSEvent.modifierFlags)
         let target = previousApplication?.isTerminated == false ? previousApplication : nil
         model.prepareForApp(bundleID: target?.bundleIdentifier, name: target?.localizedName)
