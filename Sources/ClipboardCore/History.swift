@@ -90,10 +90,27 @@ public struct Clip: Codable, Identifiable, Equatable, Sendable {
     public let fingerprint: String
     public let kind: ClipKind
     public let text: String
-    public let sourceName: String
-    public let sourceBundle: String
+    public private(set) var sourceName: String
+    public private(set) var sourceBundle: String
     public var title: String?
     public var copiedAt: Date
+    // A single, unmoved card already has all three fields, including in legacy archives.
+    fileprivate struct Capture: Codable, Equatable, Sendable {
+        let date: Date
+        let name: String
+        let bundle: String
+        init(_ clip: Clip) { date = clip.copiedAt; name = clip.sourceName; bundle = clip.sourceBundle }
+    }
+    fileprivate var captures: [Capture]?
+    fileprivate var copyEvents: [Capture] { captures ?? [Capture(self)] }
+    fileprivate func atCapture(_ capture: Capture) -> Clip {
+        var copy = self
+        copy.copiedAt = capture.date
+        copy.sourceName = capture.name
+        copy.sourceBundle = capture.bundle
+        copy.captures = nil
+        return copy
+    }
     public let items: [[Representation]]
     public var byteCount: Int { items.flatMap { $0 }.reduce(0) { $0 + $1.data.count } }
 
@@ -105,10 +122,11 @@ public struct Clip: Codable, Identifiable, Equatable, Sendable {
         let sourceBundle: String
         let title: String?
         let copiedAt: Date
+        fileprivate let captures: [Capture]?
         init(_ clip: Clip) {
             id = clip.id; fingerprint = clip.fingerprint; kind = clip.kind
             sourceName = clip.sourceName; sourceBundle = clip.sourceBundle
-            title = clip.title; copiedAt = clip.copiedAt
+            title = clip.title; copiedAt = clip.copiedAt; captures = clip.captures
         }
     }
     struct Payload: Codable {
@@ -120,7 +138,7 @@ public struct Clip: Codable, Identifiable, Equatable, Sendable {
     init(metadata: Metadata, payload: Payload) {
         id = metadata.id; fingerprint = metadata.fingerprint; kind = metadata.kind; text = payload.text
         sourceName = metadata.sourceName; sourceBundle = metadata.sourceBundle
-        title = metadata.title; copiedAt = metadata.copiedAt; items = payload.items
+        title = metadata.title; copiedAt = metadata.copiedAt; captures = metadata.captures; items = payload.items
     }
 
     public init(kind: ClipKind, text: String, sourceName: String, sourceBundle: String,
@@ -230,8 +248,33 @@ public struct History: Sendable {
             var refreshed = clip
             refreshed.id = old.id
             refreshed.title = old.title
+            refreshed.captures = [Clip.Capture(clip)] + old.copyEvents
             clips.insert(refreshed, at: 0)
         } else { clips.insert(clip, at: 0) }
+    }
+
+    // Pasting promotes a card, but must not move its original copies in the timeline.
+    public mutating func promote(id: UUID, at date: Date = Date()) {
+        guard let index = clips.firstIndex(where: { $0.id == id }) else { return }
+        var clip = clips.remove(at: index)
+        if clip.captures == nil { clip.captures = [Clip.Capture(clip)] }
+        clip.copiedAt = date
+        clips.insert(clip, at: 0)
+        for board in boards where board.clipIDs.contains(id) {
+            removeFromBoard(clipID: id, boardID: board.id)
+            addToBoard(clipID: id, boardID: board.id)
+        }
+    }
+
+    public func copyTimeline() -> [Clip] {
+        var result: [Clip] = []
+        result.reserveCapacity(clips.count)
+        for clip in clips {
+            if let captures = clip.captures {
+                for capture in captures { result.append(clip.atCapture(capture)) }
+            } else { result.append(clip) }
+        }
+        return result.sorted { $0.copiedAt < $1.copiedAt }
     }
 
     public struct Deletion {
@@ -247,8 +290,12 @@ public struct History: Sendable {
         var next = self
         var restored: [UUID: UUID] = [:]
         for entry in deletion.entries {
-            if let existing = next.clips.first(where: { $0.id == entry.clip.id || $0.fingerprint == entry.clip.fingerprint }) {
+            if let index = next.clips.firstIndex(where: { $0.id == entry.clip.id || $0.fingerprint == entry.clip.fingerprint }) {
+                let existing = next.clips[index]
                 restored[entry.clip.id] = existing.id
+                if existing.id != entry.clip.id {
+                    next.clips[index].captures = existing.copyEvents + entry.clip.copyEvents
+                }
             } else {
                 next.clips.insert(entry.clip, at: min(entry.index, next.clips.count))
                 restored[entry.clip.id] = entry.clip.id
@@ -299,8 +346,10 @@ public struct History: Sendable {
         guard let old = clips.first(where: { $0.id == id }) else { return }
         var edited = replacement
         edited.id = id; edited.title = old.title
+        edited.captures = old.captures
         // Merge duplicate content into the edited card, preserving every board membership.
         if let duplicate = clips.first(where: { $0.id != id && $0.fingerprint == edited.fingerprint }) {
+            edited.captures = (old.copyEvents + duplicate.copyEvents).sorted { $0.date > $1.date }
             for i in boards.indices where boards[i].clipIDs.contains(duplicate.id) {
                 boards[i].clipIDs = boards[i].clipIDs.map { $0 == duplicate.id ? id : $0 }
                 var seen = Set<UUID>()
@@ -310,9 +359,18 @@ public struct History: Sendable {
         }
         if let current = clips.firstIndex(where: { $0.id == id }) { clips[current] = edited }
     }
+    public func needsPruning(before cutoff: Date) -> Bool {
+        let pinned = Set(boards.flatMap(\.clipIDs))
+        return clips.contains { ($0.copiedAt < cutoff && !pinned.contains($0.id)) || $0.hasExpiredCopies(before: cutoff) }
+    }
     public mutating func prune(before cutoff: Date) {
         let pinned = Set(boards.flatMap(\.clipIDs))
         clips.removeAll { $0.copiedAt < cutoff && !pinned.contains($0.id) }
+        for index in clips.indices where clips[index].hasExpiredCopies(before: cutoff) {
+            // Keep one original occurrence for each retained card, including pinned cards.
+            let events = clips[index].copyEvents
+            clips[index].captures = [events[0]] + events.dropFirst().filter { $0.date >= cutoff }
+        }
     }
     public mutating func removeUnpinned() {
         let pinned = Set(boards.flatMap(\.clipIDs))
@@ -365,5 +423,12 @@ public struct History: Sendable {
 
     public func save(to url: URL) throws {
         try HistoryDatabase(url: url).save(self)
+    }
+}
+
+private extension Clip {
+    func hasExpiredCopies(before cutoff: Date) -> Bool {
+        guard let captures, captures.count > 1, let oldest = captures.last else { return false }
+        return oldest.date < cutoff
     }
 }

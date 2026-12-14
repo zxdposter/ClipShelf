@@ -16,12 +16,13 @@ enum ShelfCardLayout {
         return start..<end
     }
 
-    static func navigationOffset(index: Int, count: Int, viewport: CGRect) -> CGFloat {
+    static func navigationOffset(index: Int, count: Int, viewport: CGRect, centered: Bool = false) -> CGFloat {
         guard (0..<count).contains(index), viewport.width > 0 else { return viewport.minX }
         let left = inset + CGFloat(index) * (width + spacing)
         let right = left + width
         let offset: CGFloat
-        if viewport.width < width + inset * 2 || left < viewport.minX + inset { offset = left - inset }
+        if centered { offset = left + (width - viewport.width) / 2 }
+        else if viewport.width < width + inset * 2 || left < viewport.minX + inset { offset = left - inset }
         else if right > viewport.maxX - inset { offset = right + inset - viewport.width }
         else { return viewport.minX }
         let contentWidth = inset * 2 + CGFloat(count) * width + CGFloat(max(count - 1, 0)) * spacing
@@ -34,12 +35,13 @@ struct ShelfNavigationScroll: NSViewRepresentable {
     let index: Int?
     let count: Int
     let presentationID: UUID
+    var centered = false
     var visibleRangeChanged: (Range<Int>) -> Void = { _ in }
 
     func makeNSView(context: Context) -> Anchor { Anchor() }
     func updateNSView(_ view: Anchor, context: Context) {
         view.visibleRangeChanged = visibleRangeChanged
-        view.update(index: index, count: count, presentationID: presentationID)
+        view.update(index: index, count: count, presentationID: presentationID, centered: centered)
     }
 
     final class Anchor: NSView {
@@ -48,6 +50,7 @@ struct ShelfNavigationScroll: NSViewRepresentable {
         private var count = 0
         private var presentationID: UUID?
         private var pendingIndex: Int?
+        private var centered = false
         private var scheduled = false
         private weak var observedClip: NSClipView?
         var visibleRangeChanged: (Range<Int>) -> Void = { _ in }
@@ -55,13 +58,14 @@ struct ShelfNavigationScroll: NSViewRepresentable {
         deinit { NotificationCenter.default.removeObserver(self) }
         @objc private func viewportChanged(_ notification: Notification) { schedule() }
 
-        func update(index: Int?, count: Int, presentationID: UUID) {
+        func update(index: Int?, count: Int, presentationID: UUID, centered: Bool) {
             let reset = self.presentationID != presentationID
             let changed = self.index != index
             self.presentationID = presentationID
             self.index = index
             self.count = count
-            if reset || changed { pendingIndex = reset ? 0 : index }
+            self.centered = centered
+            if reset || changed { pendingIndex = reset && !centered ? 0 : index }
             schedule()
         }
         override func viewDidMoveToWindow() {
@@ -89,7 +93,7 @@ struct ShelfNavigationScroll: NSViewRepresentable {
             let contentOrigin = convert(.zero, to: document).x
             if let index = pendingIndex {
                 let viewport = CGRect(x: clip.bounds.minX - contentOrigin, y: 0, width: clip.bounds.width, height: clip.bounds.height)
-                let offset = ShelfCardLayout.navigationOffset(index: index, count: count, viewport: viewport) + contentOrigin
+                let offset = ShelfCardLayout.navigationOffset(index: index, count: count, viewport: viewport, centered: centered) + contentOrigin
                 pendingIndex = nil
                 if abs(offset - clip.bounds.minX) > 0.5 {
                     let bounds = clip.constrainBoundsRect(CGRect(origin: CGPoint(x: offset, y: clip.bounds.minY), size: clip.bounds.size))

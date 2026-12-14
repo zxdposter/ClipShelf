@@ -64,7 +64,7 @@ struct ShelfView: View {
                                          copy: { paste(model.targets(for: clip), false) },
                                          pastePlain: { paste(model.targets(for: clip), true) },
                                          remove: { model.remove(clip) })
-                                    .popover(isPresented: Binding(get: { model.previewID == clip.id }, set: { if !$0 && model.previewID == clip.id { model.closePreview() } }), arrowEdge: .bottom) {
+                                    .popover(isPresented: Binding(get: { model.copyContext == nil && model.previewID == clip.id }, set: { if !$0 && model.copyContext == nil && model.previewID == clip.id { model.closePreview() } }), arrowEdge: .bottom) {
                                         ClipPreview(clip: clip, model: model, close: { model.closePreview() })
                                             .background(PreviewPrivacy(visible: model.preferences.showInScreenSharing))
                                     }.id(clip.id)
@@ -74,6 +74,14 @@ struct ShelfView: View {
                                                               count: clips.count, presentationID: model.presentationID,
                                                               visibleRangeChanged: model.updateQuickPasteVisibleRange))
                     }.scrollIndicators(.hidden)
+            }
+        }
+        .opacity(model.copyContext == nil ? 1 : 0)
+        .allowsHitTesting(model.copyContext == nil)
+        .accessibilityHidden(model.copyContext != nil)
+        .overlay {
+            if let context = model.copyContext {
+                CopyContextView(context: context, model: model, language: localization.language, paste: paste)
             }
         }
         .foregroundStyle(Color.primary).tint(ShelfDesign.accent).background { ShelfGlassBackground() }
@@ -445,7 +453,7 @@ struct ClipCardFaceState: Equatable {
     }
 }
 
-private struct ClipCardFace: View, Equatable {
+struct ClipCardFace: View, Equatable {
     let state: ClipCardFaceState
     let model: ClipboardModel
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.model === rhs.model && lhs.state == rhs.state }
@@ -574,6 +582,7 @@ private struct ClipCard: View {
                 }
                 Divider()
                 Button(L("预览")) { model.previewID = clip.id }.keyboardShortcut(.space, modifiers: [])
+                Button(L("查看前后复制记录")) { model.showCopyContext(clip) }
                 Button(L("分享")) { sharingShown = true }
 
     }

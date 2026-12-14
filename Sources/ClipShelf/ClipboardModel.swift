@@ -11,6 +11,7 @@ final class SearchInput: ObservableObject {
 final class ClipboardModel: ObservableObject {
     @Published var history = History() {
         didSet {
+            if copyContext != nil { closeCopyContext() }
             clipPositions = nil
             visibleCache = nil
             refreshSourceApps()
@@ -350,6 +351,16 @@ final class ClipboardModel: ObservableObject {
     @Published var selection = CardSelection()
     @Published private(set) var selectionScrollID: UUID?
     @Published var previewID: UUID?
+    @Published private(set) var copyContext: CopyContext?
+    func showCopyContext(_ clip: Clip) {
+        searchField?.window?.makeFirstResponder(nil)
+        closePreview()
+        copyContext = CopyContext(anchorID: clip.id)
+    }
+    func closeCopyContext() {
+        closePreview()
+        copyContext = nil
+    }
     @Published var transformMenu: PasteTransformMenu?
     var onTransformedCopy: (() -> Void)?
 
@@ -935,15 +946,7 @@ final class ClipboardModel: ObservableObject {
         }
         guard write(objects, copiedID: clips.first?.id) else { return false }
         commit { history in
-            for clip in clips.reversed() {
-                guard var current = history.clips.first(where: { $0.id == clip.id }) else { continue }
-                current.copiedAt = Date()
-                try history.insert(current)
-                for board in history.boards where board.clipIDs.contains(current.id) {
-                    history.removeFromBoard(clipID: current.id, boardID: board.id)
-                    history.addToBoard(clipID: current.id, boardID: board.id)
-                }
-            }
+            for clip in clips.reversed() { history.promote(id: clip.id) }
         }
         return true
     }
@@ -985,7 +988,7 @@ final class ClipboardModel: ObservableObject {
     }
     func pruneExpired() {
         guard !demo, !locked, let cutoff = preferences.retention.cutoff(),
-              history.clips.contains(where: { clip in clip.copiedAt < cutoff && !history.boards.contains(where: { $0.clipIDs.contains(clip.id) }) }) else { return }
+              history.needsPruning(before: cutoff) else { return }
         commit { $0.prune(before: cutoff) }
     }
     func advanceBoard(_ direction: Int) {

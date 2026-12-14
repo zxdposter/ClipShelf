@@ -119,6 +119,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if self.model.previewID != nil, event.keyCode == 53 || (event.keyCode == 49 && self.model.editingClipID == nil) {
                 self.model.closePreview(); self.window.makeKey(); return nil
             }
+            if let context = self.model.copyContext {
+                guard self.model.previewID == nil else { return event }
+                switch event.keyCode {
+                case 53: self.model.closeCopyContext()
+                case 123, 124: context.move(event.keyCode == 123 ? -1 : 1)
+                case 48: context.move(event.modifierFlags.contains(.shift) ? -1 : 1)
+                case 49: self.model.previewID = context.selected?.id
+                case 36, 76: if let clip = context.selected { self.paste([clip]) }
+                default:
+                    guard let clip = context.selected, event.modifierFlags.contains(.command) else { return event }
+                    switch event.charactersIgnoringModifiers {
+                    case "c": self.model.copy(clip)
+                    case "k": self.model.transformMenu = PasteTransformMenu(clip)
+                    default: return event
+                    }
+                }
+                return nil
+            }
             if event.keyCode == 53 {
                 if self.model.creatingBoard || self.model.editingBoardID != nil { self.model.cancelBoardEdit() }
                 else if self.model.searchShown {
@@ -480,7 +498,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard window.isVisible, !hiding else { completion?(); return }
         model.updateQuickPasteModifier([])
         model.transformMenu = nil
-        model.closePreview()
+        model.closeCopyContext()
         model.renamingID = nil
         hiding = true
         transitionID += 1

@@ -301,7 +301,10 @@ struct PinboardTests {
         history.remove(id: item.id)
         let refreshed = clip("again"); try history.insert(refreshed)
         try history.restore(deletion)
-        #expect(history.clips == [refreshed])
+        #expect(history.clips.map(\.id) == [refreshed.id])
+        let timeline = history.copyTimeline()
+        #expect(timeline.map(\.copiedAt) == [item.copiedAt, refreshed.copiedAt])
+        #expect(timeline.last == refreshed)
         #expect(history.boards.first?.clipIDs == [refreshed.id])
         history.remove(id: refreshed.id)
         for index in 0..<300 { try history.insert(clip("item \(index)")) }
