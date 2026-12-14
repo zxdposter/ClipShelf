@@ -30,6 +30,11 @@ public struct Representation: Codable, Equatable, Sendable {
     init(type: String, data: Data, file: URL) { self.type = type; bytes = RepresentationBytes(data, file: file) }
     var file: URL? { bytes.file }
     func map(to file: URL) throws { try bytes.map(to: file) }
+    func matchesAndReusesMapping(from stored: Self) -> Bool {
+        guard self == stored else { return false }
+        if bytes !== stored.bytes { bytes.reuseMapping(from: stored.bytes) }
+        return true
+    }
     private enum CodingKeys: String, CodingKey { case type, data }
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -53,6 +58,11 @@ private final class RepresentationBytes: @unchecked Sendable {
     init(_ data: Data, file: URL? = nil) { value = data; location = file }
     var data: Data { lock.withLock { value } }
     var file: URL? { lock.withLock { location } }
+    func reuseMapping(from stored: RepresentationBytes) {
+        let (mapped, file) = stored.lock.withLock { (stored.value, stored.location) }
+        guard let file else { return }
+        lock.withLock { value = mapped; location = file }
+    }
     func map(to file: URL) throws {
         let mapped = try Data(contentsOf: file, options: .alwaysMapped)
         try lock.withLock {

@@ -91,6 +91,31 @@ struct HistoryTests {
         #expect(history.clips.first?.copiedAt == later.copiedAt)
     }
 
+    @Test func duplicateKeepsMappedBytesButRefreshesChangedFormats() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("history.plist")
+        let database = HistoryDatabase(url: url)
+        func image(_ source: String, tiff: UInt8) -> Clip {
+            let png = Data(repeating: 9, count: 512 * 1024)
+            return Clip(kind: .image, text: "image", sourceName: source, sourceBundle: "",
+                        items: [[Representation(type: "public.png", data: png),
+                                 Representation(type: "public.tiff", data: Data([tiff]))]], identity: png)
+        }
+        var history = History(clips: [image("one", tiff: 1)])
+        try database.save(history)
+        let file = try #require(history.clips.first?.items.first?.first?.file)
+        try history.insert(image("two", tiff: 1))
+        try database.save(history)
+        #expect(history.clips.count == 1)
+        #expect(history.clips.first?.sourceName == "two")
+        #expect(history.clips.first?.items.first?.first?.file == file)
+        try history.insert(image("three", tiff: 2))
+        try database.save(history)
+        #expect(history.clips.first?.items.first?.last?.data == Data([2]))
+        #expect(try History.load(from: url).clips == history.clips)
+    }
+
     @Test func searchCombinesTermsAcrossContentAndSource() {
         let item = clip("项目 Meeting — Café", source: "Safari")
         #expect(item.matches("项目 safari"))

@@ -226,7 +226,11 @@ final class HistoryDatabase {
                         try bind(encoder.encode(Clip.Metadata(clip)), to: metadata, at: 1)
                         try bind(clip.id, to: metadata, at: 2); try done(metadata)
                     }
-                    if prior.text != clip.text || prior.items != clip.items {
+                    // A duplicate capture has fresh heap bytes even when no payload write is needed.
+                    let sameItems = clip.items.elementsEqual(prior.items) { item, stored in
+                        item.elementsEqual(stored) { $0.matchesAndReusesMapping(from: $1) }
+                    }
+                    if prior.text != clip.text || !sameItems {
                         sqlite3_reset(payload); sqlite3_clear_bindings(payload)
                         try bind(encodedPayload(Clip.Payload(clip)), to: payload, at: 1)
                         try bind(clip.id, to: payload, at: 2); try done(payload)
