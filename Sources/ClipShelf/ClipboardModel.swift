@@ -882,7 +882,17 @@ final class ClipboardModel: ObservableObject {
         stackIDs.removeAll { $0 == clip.id }
         return true
     }
-    func clearUnpinned() { commit { $0.removeUnpinned() }; resetSelection() }
+    func clearUnpinned() {
+        guard !locked else { return }
+        discardPendingCapture()
+        commit { $0.removeUnpinned() }
+        deletions.removeAll()
+        if !stackIDs.isEmpty {
+            let remaining = Set(history.clips.map(\.id))
+            stackIDs.removeAll { !remaining.contains($0) }
+        }
+        resetSelection()
+    }
     func count(_ kind: ClipKind?) -> Int { history.clips.filter { kind == nil || $0.kind == kind }.count }
 
     private func seedDemo() {

@@ -212,6 +212,33 @@ struct PinboardTests {
         model.undoDeletion(); model.undoDeletion()
         #expect(model.history.clips.count == 3)
     }
+    @Test @MainActor func clearingHistoryDiscardsOldUndoAndKeepsOnlyPinnedQueueItems() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
+        defer { pasteboard.releaseGlobally(); try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("history.plist")
+        let model = ClipboardModel(pasteboard: pasteboard, storageURL: url, preferences: isolatedPreferences())
+        let pinned = clip("keep"), removed = clip("unpin"), deleted = clip("delete")
+        let board = try #require(model.history.boards.first)
+        model.history = History(clips: [pinned, removed, deleted], boards: [board])
+        model.add(pinned, to: board)
+        model.add(removed, to: board)
+        model.remove(deleted)
+        model.selectBoard(board.id)
+        model.remove(removed)
+        model.stackIDs = [removed.id, pinned.id]
+        pasteboard.clearContents(); pasteboard.setString("pending", forType: .string)
+        model.poll()
+        model.clearUnpinned()
+        await model.capture(expectedChange: pasteboard.changeCount, source: nil)
+        #expect(model.stackIDs == [pinned.id])
+        model.undoDeletion(); model.undoDeletion()
+        #expect(model.history.clips == [pinned])
+        #expect(model.visible == [pinned])
+        #expect(await model.finishPendingStorage())
+        #expect(try History.load(from: url).clips == [pinned])
+    }
+
     @Test func undoMergesRecopiedContentWithoutCapacityLimit() throws {
         let item = clip("again")
         var history = History(clips: [item])
