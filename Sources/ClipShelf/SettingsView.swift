@@ -89,7 +89,7 @@ struct SettingsView: View {
                         }
                         if let error = state.error { Label(error, systemImage: "exclamationmark.circle").font(.system(size: 12)).foregroundStyle(.red).textSelection(.enabled) }
                     }.padding(.horizontal, 30).padding(.bottom, 30)
-                }.scrollIndicators(.hidden).disabled(model.demo).id(state.page).transition(.opacity)
+                }.scrollIndicators(.hidden).disabled(model.demo || model.locked).id(state.page).transition(.opacity)
             }.frame(maxWidth: .infinity, maxHeight: .infinity).background(ShelfDesign.canvas.opacity(0.45))
         }.frame(width: 820, height: 650).background(ShelfDesign.paper).tint(ShelfDesign.accent).ignoresSafeArea(.container, edges: .top)
             .confirmationDialog(L("删除历史记录？"), isPresented: $state.clearRequested) {

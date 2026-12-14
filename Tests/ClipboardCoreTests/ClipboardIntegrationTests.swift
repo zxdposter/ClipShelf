@@ -5,6 +5,62 @@ import AppKit
 @testable import ClipboardCore
 
 struct ClipboardIntegrationTests {
+    @Test @MainActor func startupLocksWritesAndKeepsChangesMadeWhileLoading() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let board = NSPasteboard(name: .init(UUID().uuidString))
+        defer { board.releaseGlobally(); try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("history.plist")
+        let original = Clip(kind: .text, text: "saved", sourceName: "test", sourceBundle: "",
+                            items: [[Representation(type: "public.utf8-plain-text", data: Data("saved".utf8))]],
+                            identity: Data("saved".utf8))
+        try History(clips: [original]).save(to: url)
+        board.clearContents(); board.setString("old clipboard", forType: .string)
+        let model = ClipboardModel(pasteboard: board, storageURL: url, preferences: isolatedPreferences())
+        #expect(model.isLoadingHistory && model.locked)
+        model.clearUnpinned()
+        model.beginBoardEdit()
+        #expect(!model.creatingBoard)
+        board.clearContents(); board.setString("during load", forType: .string)
+        await model.waitForHistory()
+        #expect(!model.locked)
+        #expect(model.selectedID == original.id)
+        model.startStack(includeSelection: false)
+        #expect(model.prepareStackPaste())
+        #expect(await model.finishPendingStorage())
+        #expect(try History.load(from: url).clips.map(\.text) == ["during load", "saved"])
+    }
+
+    @Test @MainActor func launchAndImmediateQuitWaitForHistoryWithoutImportingOldClipboard() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let board = NSPasteboard(name: .init(UUID().uuidString))
+        defer { board.releaseGlobally(); try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("history.plist")
+        board.clearContents(); board.setString("prelaunch", forType: .string)
+        let model = ClipboardModel(pasteboard: board, storageURL: url, preferences: isolatedPreferences())
+        #expect(await model.finishPendingStorage())
+        #expect(!model.isLoadingHistory)
+        model.startStack(includeSelection: false)
+        #expect(!model.prepareStackPaste())
+        #expect(model.history.clips.isEmpty)
+    }
+
+    @Test @MainActor func corruptHistoryStaysLockedAndUntouchedThroughShutdown() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let board = NSPasteboard(name: .init(UUID().uuidString))
+        defer { board.releaseGlobally(); try? FileManager.default.removeItem(at: url) }
+        let original = Data("bad archive".utf8)
+        try original.write(to: url)
+        let model = ClipboardModel(pasteboard: board, storageURL: url, preferences: isolatedPreferences())
+        board.clearContents(); board.setString("new", forType: .string)
+        await model.capture(expectedChange: board.changeCount, source: nil)
+        #expect(model.locked && !model.isLoadingHistory)
+        model.clearUnpinned()
+        #expect(await model.finishPendingStorage())
+        #expect(model.storageFailed && model.historyLoadError != nil)
+        #expect(model.history.clips.isEmpty)
+        #expect(try Data(contentsOf: url) == original)
+    }
+
     @Test @MainActor func capturedLargeImagesReleaseHeapBackingAndPasteAllOriginalFormats() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -166,6 +222,7 @@ struct ClipboardIntegrationTests {
         defer { board.releaseGlobally(); try? FileManager.default.removeItem(at: directory) }
         let url = directory.appendingPathComponent("history.plist")
         let model = ClipboardModel(pasteboard: board, storageURL: url, preferences: isolatedPreferences())
+        await model.waitForHistory()
         model.startStack(includeSelection: false)
         board.clearContents(); board.setString("queued", forType: .string)
         await model.capture(expectedChange: board.changeCount, source: nil)
@@ -194,6 +251,7 @@ struct ClipboardIntegrationTests {
         defer { board.releaseGlobally(); try? FileManager.default.removeItem(at: directory) }
         let model = ClipboardModel(pasteboard: board, storageURL: directory.appendingPathComponent("history.plist"), preferences: isolatedPreferences())
         defer { _ = model.flushStorage() }
+        await model.waitForHistory()
         model.startStack(includeSelection: false)
         for text in ["第一项", "第二项"] {
             board.clearContents(); board.setString(text, forType: .string)

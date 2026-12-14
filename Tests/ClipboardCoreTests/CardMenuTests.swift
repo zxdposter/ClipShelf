@@ -69,12 +69,13 @@ struct CardMenuTests {
         #expect(history.boards.last?.clipIDs == [first.id])
         #expect(history.clips.first?.items.first?.first?.data == Data("second".utf8))
     }
-    @Test @MainActor func plainCopyAndContextTargetsAreIndependentFromPaste() throws {
+    @Test @MainActor func plainCopyAndContextTargetsAreIndependentFromPaste() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let board = NSPasteboard(name: .init(UUID().uuidString))
         defer { board.releaseGlobally() }
         let model = ClipboardModel(pasteboard: board, storageURL: directory.appendingPathComponent("history.plist"), preferences: isolatedPreferences())
+        await model.waitForHistory()
         defer { _ = model.flushStorage() }
         let first = text("first"), second = text("second")
         model.history = History(clips: [first, second]); model.resetSelection()

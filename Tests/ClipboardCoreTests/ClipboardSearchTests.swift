@@ -49,6 +49,7 @@ struct ClipboardSearchTests {
         defer { board.releaseGlobally() }
         let model = ClipboardModel(pasteboard: board, storageURL: directory.appendingPathComponent("history.plist"), preferences: preferences,
                                    imageTextService: service)
+        await model.waitForHistory()
         model.history = History(clips: [clip])
         await model.waitForImageText()
         model.query = "中文"; await model.waitForSearch()

@@ -39,8 +39,15 @@ struct ShelfView: View {
     var body: some View {
         let clips = model.visible
         VStack(spacing: 0) {
-            toolbar.zIndex(1)
-            if clips.isEmpty {
+            if !model.locked { toolbar.zIndex(1) }
+            if model.isLoadingHistory {
+                ProgressView(L("正在加载剪贴板历史…")).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let error = model.historyLoadError {
+                VStack(spacing: 10) {
+                    Label(L("无法加载历史，已停止采集"), systemImage: "exclamationmark.triangle")
+                    Text(error).foregroundStyle(.secondary).textSelection(.enabled)
+                }.padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if clips.isEmpty {
                 if model.searchPending { Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity) }
                 else { VStack(spacing: 12) {
                     ShelfIllustration(searching: model.searchActive).frame(width: 150, height: 94)

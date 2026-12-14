@@ -218,6 +218,7 @@ struct PinboardTests {
         defer { pasteboard.releaseGlobally(); try? FileManager.default.removeItem(at: directory) }
         let url = directory.appendingPathComponent("history.plist")
         let model = ClipboardModel(pasteboard: pasteboard, storageURL: url, preferences: isolatedPreferences())
+        await model.waitForHistory()
         let pinned = clip("keep"), removed = clip("unpin"), deleted = clip("delete")
         let board = try #require(model.history.boards.first)
         model.history = History(clips: [pinned, removed, deleted], boards: [board])

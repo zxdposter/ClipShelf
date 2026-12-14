@@ -118,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 } else { self.hideWindow() }
                 return nil
             }
+            if self.model.locked { return event }
             if event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command), event.charactersIgnoringModifiers == "f" {
                 if !self.model.searchShown { self.model.searchShown = true }
                 self.focusSearch()

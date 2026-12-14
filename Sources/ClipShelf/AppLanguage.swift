@@ -153,6 +153,8 @@ final class AppLocalization: ObservableObject {
         "搜索": "Search",
         "搜索 (⌘F)": "Search (⌘F)",
         "搜索历史记录": "Search clipboard history",
+        "正在加载剪贴板历史…": "Loading clipboard history…",
+        "无法加载历史，已停止采集": "Couldn’t load history. Collection is paused.",
         "清除搜索": "Clear Search",
         "筛选": "Filter",
         "全部类型": "All Types",
