@@ -100,6 +100,7 @@ Select several cards to organize them together. Drop cards onto **+ Collections*
 - **Sequential Paste:** press **⇧⌘C** to start, then press it again to finish. Collect several items, then press **⌘V** in your destination app to paste them one at a time. Reverse the order or remove an item from the queue whenever needed.
 - **Collection removal:** Delete inside a collection only removes its membership there; history and other collections keep the card. Undo restores the membership. Delete from clipboard history still removes the card everywhere.
 - **Plain text:** paste without formatting when that is what you need.
+- **Transform and Paste** — select a card and press **⌘K** or use its context menu. Type to filter, use ↑↓ to choose, Return to apply, or Esc to cancel. Change case, sort or deduplicate lines, format JSON, encode or decode URL and Base64 text, strip tracking parameters, get file paths, convert colors or images, or extract image text. Your paste destination setting applies and the original stays in history.
 - **Multiple selections:** copy, paste, organize, or delete several cards together.
 
 Hold the configured modifier alone to reveal numbers and card times. Numbering can follow the visible cards instead of the start of the history.
@@ -149,6 +150,7 @@ Changes take effect immediately and your choice is remembered after restarting. 
 | Preview the selected card | **Space** |
 | Paste the selected card | **Return** or double-click |
 | Quick Paste | **⌘1–9** |
+| Transform and Paste | **⌘K** |
 | Copy without pasting | **⌘C** |
 | Undo a card deletion | **⌘Z** |
 | Create a collection | **⇧⌘N** |

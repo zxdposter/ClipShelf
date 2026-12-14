@@ -7,6 +7,15 @@ struct ImageEditing {
         guard let image = CIImage(data: data) else { throw CocoaError(.fileReadCorruptFile) }
         return try png(image)
     }
+    static func jpeg(_ data: Data, quality: Double) throws -> Data {
+        guard let image = CIImage(data: data) else { throw CocoaError(.fileReadCorruptFile) }
+        let opaque = image.composited(over: CIImage(color: .white).cropped(to: image.extent))
+        guard let result = CIContext().jpegRepresentation(of: opaque, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
+            options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): quality]) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        return result
+    }
     static func rotate(_ data: Data, clockwise: Bool) throws -> Data {
         guard let image = CIImage(data: data) else { throw CocoaError(.fileReadCorruptFile) }
         let rotated = image.transformed(by: CGAffineTransform(rotationAngle: clockwise ? -.pi / 2 : .pi / 2))

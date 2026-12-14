@@ -344,6 +344,35 @@ final class ClipboardModel: ObservableObject {
     @Published var selection = CardSelection()
     @Published private(set) var selectionScrollID: UUID?
     @Published var previewID: UUID?
+    @Published var transformMenu: PasteTransformMenu?
+    var onTransformedCopy: (() -> Void)?
+
+    @discardableResult
+    func applyTransform(_ action: PasteTransform) -> Task<Void, Never>? {
+        guard let menu = transformMenu, !menu.working else { return nil }
+        menu.working = true
+        menu.error = nil
+        let clip = menu.clip
+        let recognized = imageTexts[clip.fingerprint]?.text
+        return Task {
+            let result = await Task.detached(priority: .userInitiated) {
+                try? action.convert(clip, recognizedText: recognized)
+            }.value
+            guard transformMenu === menu else { return }
+            menu.working = false
+            guard let result else {
+                menu.error = L("无法转换，请检查原内容或选择其他操作。")
+                return
+            }
+            let item = NSPasteboardItem()
+            guard item.setData(result.data, forType: .init(result.type)), demo || write([item], copiedID: clip.id) else {
+                menu.error = L("未能写入剪贴板，请重试。")
+                return
+            }
+            transformMenu = nil
+            onTransformedCopy?()
+        }
+    }
     var previewingWebPage: Bool {
         guard editingClipID == nil, let id = previewID,
               let clip = history.clips.first(where: { $0.id == id }), clip.kind == .link else { return false }
@@ -877,10 +906,7 @@ final class ClipboardModel: ObservableObject {
                 return item
             }
         }
-        pasteboard.clearContents()
-        guard pasteboard.writeObjects(objects) else { message = "未能写入剪贴板，请重试。"; return false }
-        lastChange = pasteboard.changeCount; pendingAt = nil
-        copiedID = clips.first?.id; message = nil
+        guard write(objects, copiedID: clips.first?.id) else { return false }
         commit { history in
             for clip in clips.reversed() {
                 guard var current = history.clips.first(where: { $0.id == clip.id }) else { continue }
@@ -895,6 +921,13 @@ final class ClipboardModel: ObservableObject {
         return true
     }
 
+    private func write(_ objects: [NSPasteboardItem], copiedID: UUID?) -> Bool {
+        pasteboard.clearContents()
+        guard pasteboard.writeObjects(objects) else { message = L("未能写入剪贴板，请重试。"); return false }
+        lastChange = pasteboard.changeCount; pendingAt = nil
+        self.copiedID = copiedID; message = nil
+        return true
+    }
     func remove(_ clip: Clip) {
         guard !locked else { return }
         let clips = targets(for: clip)

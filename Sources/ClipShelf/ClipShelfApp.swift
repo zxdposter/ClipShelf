@@ -60,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             NSApp.appearance = appearance.nativeAppearance
         }
         model.onStackStarted = { [weak self] in self?.showStack() }
+        model.onTransformedCopy = { [weak self] in self?.finishPaste() }
         model.onStackFinished = { [weak self] in self?.stackPanel?.orderOut(nil) }
         installMainMenu()
         window = ShelfPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -96,6 +97,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.showSettings(); return nil
             }
             if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "w" { self.hideWindow(); return nil }
+            if let menu = self.model.transformMenu {
+                switch event.keyCode {
+                case 53: self.model.transformMenu = nil; self.window.makeFirstResponder(nil)
+                case 125, 126: menu.move(event.keyCode == 125 ? 1 : -1)
+                case 36, 76: if let action = menu.selected { self.model.applyTransform(action) }
+                default: return event
+                }
+                return nil
+            }
             if self.model.editingClipID != nil, event.keyCode != 53 { return event }
             // Keep typing, Space, Tab, and copy/paste inside the webpage; Escape still closes preview.
             if self.model.previewingWebPage, event.keyCode != 53 { return event }
@@ -166,6 +176,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.model.copy(self.model.selectedClips); return nil
             }
             if let clip = self.model.visible.first(where: { $0.id == self.model.selectedID && self.model.selection.ids.contains($0.id) }) {
+                if event.modifierFlags.intersection([.command, .shift, .control, .option]) == .command,
+                   event.charactersIgnoringModifiers == "k", self.model.previewID == nil {
+                    self.model.transformMenu = PasteTransformMenu(clip)
+                    return nil
+                }
                 if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "e" {
                     if clip.kind == .image { self.model.beginImageEdit(clip) }
                     else if [.text, .link, .color].contains(clip.kind) { self.model.beginTextEdit(clip) }
@@ -394,6 +409,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard !hiding else { return }
         let plain = forcePlain || model.preferences.alwaysPlainText || NSEvent.modifierFlags.contains(model.preferences.plainTextModifier.flag)
         guard model.copy(clips, plainText: plain) else { return }
+        finishPaste()
+    }
+    private func finishPaste() {
         if !model.demo && model.preferences.soundEnabled { NSSound(named: "Pop")?.play() }
         let direct = !model.demo && model.preferences.pasteDestination == .activeApplication
         guard direct else { hideWindow(); return }
@@ -461,6 +479,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func hideWindow(completion: (() -> Void)? = nil) {
         guard window.isVisible, !hiding else { completion?(); return }
         model.updateQuickPasteModifier([])
+        model.transformMenu = nil
         model.closePreview()
         model.renamingID = nil
         hiding = true

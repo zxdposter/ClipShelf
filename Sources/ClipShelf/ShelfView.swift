@@ -77,6 +77,14 @@ struct ShelfView: View {
             }
         }
         .foregroundStyle(Color.primary).tint(ShelfDesign.accent).background { ShelfGlassBackground() }
+        .allowsHitTesting(model.transformMenu == nil)
+        .accessibilityHidden(model.transformMenu != nil)
+        .overlay {
+            if let menu = model.transformMenu {
+                Color.black.opacity(0.12).onTapGesture { model.transformMenu = nil }
+                PasteTransformPanel(menu: menu, apply: { model.applyTransform($0) }, dismiss: { model.transformMenu = nil })
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .animation(motion, value: model.selectedBoardID)
         .animation(motion, value: model.history.boards)
@@ -536,6 +544,7 @@ private struct ClipCard: View {
                 }
                 Button(L("粘贴到 %@", model.pasteTargetName), action: copy).keyboardShortcut(.return, modifiers: [])
                 Button(L("以纯文本粘贴"), action: pastePlain).keyboardShortcut(.return, modifiers: .shift)
+                Button(L("转换后粘贴…")) { model.transformMenu = PasteTransformMenu(clip) }.keyboardShortcut("k")
                 Button(L("复制")) { model.copy(model.targets(for: clip)) }.keyboardShortcut("c")
                 Divider()
                 if [.text, .link, .color].contains(clip.kind) { Button(L("编辑")) { model.beginTextEdit(clip) }.keyboardShortcut("e") }
