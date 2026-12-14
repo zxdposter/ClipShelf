@@ -3,6 +3,7 @@ import Carbon
 
 enum ShortcutAction: String, CaseIterable, Identifiable {
     case activate, stack, nextBoard, previousBoard
+    case search, newBoard, smartBoard, template, merge, transform, nearby, edit, rename
     var id: Self { self }
     var title: String {
         switch self {
@@ -10,6 +11,15 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .stack: L("启动或结束顺序粘贴")
         case .nextBoard: L("下一个收藏集")
         case .previousBoard: L("上一个收藏集")
+        case .search: L("搜索")
+        case .newBoard: L("新建收藏集")
+        case .smartBoard: L("新建智能收藏集…")
+        case .template: L("粘贴模板")
+        case .merge: L("合并粘贴")
+        case .transform: L("转换后粘贴…")
+        case .nearby: L("查看前后复制记录")
+        case .edit: L("编辑")
+        case .rename: L("重命名")
         }
     }
     var isGlobal: Bool { self == .activate || self == .stack }
@@ -20,6 +30,15 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .stack: KeyBinding(keyCode: UInt32(kVK_ANSI_C), modifiers: UInt32(cmdKey | shiftKey), key: "C")
         case .nextBoard: KeyBinding(keyCode: UInt32(kVK_RightArrow), modifiers: UInt32(cmdKey), key: "→")
         case .previousBoard: KeyBinding(keyCode: UInt32(kVK_LeftArrow), modifiers: UInt32(cmdKey), key: "←")
+        case .search: KeyBinding(keyCode: UInt32(kVK_ANSI_F), modifiers: UInt32(cmdKey), key: "F")
+        case .newBoard: KeyBinding(keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(cmdKey | shiftKey), key: "N")
+        case .smartBoard: KeyBinding(keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(cmdKey | optionKey), key: "N")
+        case .template: KeyBinding(keyCode: UInt32(kVK_ANSI_T), modifiers: UInt32(cmdKey), key: "T")
+        case .merge: KeyBinding(keyCode: UInt32(kVK_ANSI_M), modifiers: UInt32(cmdKey | shiftKey), key: "M")
+        case .transform: KeyBinding(keyCode: UInt32(kVK_ANSI_K), modifiers: UInt32(cmdKey), key: "K")
+        case .nearby: KeyBinding(keyCode: UInt32(kVK_ANSI_K), modifiers: UInt32(cmdKey | shiftKey), key: "K")
+        case .edit: KeyBinding(keyCode: UInt32(kVK_ANSI_E), modifiers: UInt32(cmdKey), key: "E")
+        case .rename: KeyBinding(keyCode: UInt32(kVK_ANSI_R), modifiers: UInt32(cmdKey), key: "R")
         }
     }
 }
@@ -41,6 +60,13 @@ struct KeyBinding: Codable, Equatable {
         return result
     }
     func matches(_ event: NSEvent) -> Bool { keyCode == event.keyCode && modifiers == Self.carbonModifiers(event.modifierFlags) }
+    func sameKeys(as other: KeyBinding) -> Bool { keyCode == other.keyCode && modifiers == other.modifiers }
+    var reservedOnShelf: Bool {
+        let code = Int(keyCode)
+        if [kVK_Escape, kVK_Return, kVK_ANSI_KeypadEnter, kVK_Tab, kVK_Space].contains(code) { return true }
+        if [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9].contains(code) { return true }
+        return modifiers == UInt32(cmdKey) && [kVK_ANSI_A, kVK_ANSI_C, kVK_ANSI_X, kVK_ANSI_V, kVK_ANSI_Z, kVK_ANSI_Q, kVK_ANSI_W, kVK_ANSI_Comma].contains(code)
+    }
     var validGlobal: Bool { modifiers & UInt32(cmdKey | optionKey | controlKey) != 0 }
     static func from(_ event: NSEvent) -> KeyBinding {
         let names: [UInt16: String] = [UInt16(kVK_LeftArrow): "←", UInt16(kVK_RightArrow): "→", UInt16(kVK_UpArrow): "↑", UInt16(kVK_DownArrow): "↓", UInt16(kVK_Return): "↩", UInt16(kVK_Space): "Space", UInt16(kVK_Tab): "⇥", UInt16(kVK_Delete): "⌫"]

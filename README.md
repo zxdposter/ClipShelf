@@ -208,12 +208,16 @@ Numbering starts with the leftmost card that is more than half visible. Turn off
 | **⌘E** / **⌘R** | Edit the content / rename the card |
 | **Delete** / **⌘Z** | Delete or remove from a collection / undo |
 | **⇧⌘N** / **⌘← ⌘→** | Create a collection / switch collections |
+| **⌥⌘N** / **⌘T** | New smart collection / open paste template (development build) |
+| **⇧⌘M** / **⇧⌘K** | Merge selected cards / show nearby copies (development build) |
 | **⌘,** / **Esc** | Open settings / go back or hide the shelf |
 
 <details>
 <summary>Customize shortcuts, appearance, and startup</summary>
 
 In **Settings → Keyboard Shortcuts**, change the shortcuts for opening the shelf, sequential paste, and switching collections. You can also change the modifiers for quick paste and plain text.
+
+The development build also lets you remap shelf shortcuts for search, creating collections, templates, merging, transforms, nearby copies, editing, and renaming. Click × to disable an individual shortcut.
 
 <img src="docs/images/settings-shortcuts-en.jpg" width="720" alt="Keyboard shortcuts and paste modifiers">
 

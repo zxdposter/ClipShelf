@@ -102,7 +102,24 @@ final class Preferences: ObservableObject {
         if disabledBindings.contains(action.rawValue) { return nil }
         if let value = bindings[action.rawValue] { return value }
         if action == .activate { return KeyBinding(keyCode: UInt32(kVK_ANSI_V), modifiers: shortcut.modifiers, key: "V") }
-        return action.defaultBinding
+        // Existing custom shortcuts take precedence over newly introduced defaults.
+        let fallback = action.defaultBinding
+        return !action.isGlobal && bindings.values.contains(where: { $0.sameKeys(as: fallback) }) ? nil : fallback
+    }
+    func shortcutError(_ candidate: KeyBinding, for action: ShortcutAction) -> String? {
+        if !action.isGlobal && (!candidate.validGlobal || candidate.reservedOnShelf) {
+            return L("请使用包含 Command、Option 或 Control 的组合，避开编辑、导航和快速粘贴按键。")
+        }
+        if let other = ShortcutAction.allCases.first(where: { $0 != action && binding(for: $0)?.sameKeys(as: candidate) == true }) {
+            return L("%@ 已用于「%@」。", candidate.title, other.title)
+        }
+        return nil
+    }
+    func panelAction(for event: NSEvent) -> ShortcutAction? {
+        ShortcutAction.allCases.first { !$0.isGlobal && binding(for: $0)?.matches(event) == true }
+    }
+    func menuTitle(_ action: ShortcutAction, label: String? = nil) -> String {
+        (label ?? action.title) + (binding(for: action).map { "    " + $0.title } ?? "")
     }
     func setBinding(_ binding: KeyBinding?, for action: ShortcutAction) {
         bindings[action.rawValue] = binding

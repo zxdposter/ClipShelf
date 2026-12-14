@@ -363,6 +363,33 @@ final class ClipboardModel: ObservableObject {
     }
     @Published var transformMenu: PasteTransformMenu?
     @Published var tool: ShelfTool?
+    func performPanelAction(_ action: ShortcutAction) {
+        var card: Clip? { visible.first { $0.id == selectedID && selection.ids.contains($0.id) } }
+        switch action {
+        case .nextBoard: advanceBoard(1)
+        case .previousBoard: advanceBoard(-1)
+        case .newBoard: beginBoardEdit()
+        case .smartBoard:
+            if history.boards.count < 100 { tool = .smart(nil) }
+        case .template:
+            let text = card.flatMap { [.text, .link].contains($0.kind) ? $0.text : nil }
+            tool = .template(text ?? "")
+        case .merge:
+            let clips = selectedClips
+            if ShelfTool.canMerge(clips) { tool = .merge(clips) }
+        case .transform:
+            if let card = copyContext?.selected ?? card { transformMenu = PasteTransformMenu(card) }
+        case .nearby:
+            if let card { showCopyContext(card) }
+        case .edit:
+            guard let card else { return }
+            if card.kind == .image { beginImageEdit(card) }
+            else if [.text, .link, .color].contains(card.kind) { beginTextEdit(card) }
+        case .rename:
+            if let card { beginRename(card) }
+        case .activate, .stack, .search: break
+        }
+    }
     var smartBoardSelected: Bool { history.boards.first { $0.id == selectedBoardID }?.rule != nil }
 
     func saveRule(_ board: Pinboard?, name: String, rule: BoardRule) {

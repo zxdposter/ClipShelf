@@ -18,6 +18,7 @@ final class SettingsState: ObservableObject {
     @Published var error: String?
     @Published var clearRequested = false
     @Published var resetRequested = false
+    @Published var shortcutError: String?
     @Published var selectedExcluded: String?
     @Published var helpShown = false
     func setLogin(_ enabled: Bool) {
@@ -96,6 +97,9 @@ struct SettingsView: View {
                 Button(L("删除未收藏历史"), role: .destructive) { model.clearUnpinned() }
                 Button(L("取消"), role: .cancel) {}
             } message: { Text(L("此操作无法撤销，Pinboard 中的卡片会保留。")) }
+            .alert(L("无法设置快捷键"), isPresented: Binding(get: { state.shortcutError != nil }, set: { if !$0 { state.shortcutError = nil } })) {
+                Button(L("确定")) { state.shortcutError = nil }
+            } message: { Text(state.shortcutError ?? "") }
             .confirmationDialog(L("将快捷方式重置为默认？"), isPresented: $state.resetRequested) {
                 Button(L("重置")) {
                     for action in ShortcutAction.allCases { changeShortcut(action, action.defaultBinding) }
@@ -107,7 +111,7 @@ struct SettingsView: View {
             .alert(L("ClipShelf 使用帮助"), isPresented: $state.helpShown) {
                 Button(L("好"), role: .cancel) {}
             } message: {
-                Text(L("使用设定的快捷键唤醒；单击选择，⌘点击增减选择，Shift 连选，⌘A 全选。回车或双击粘贴。⌘F 搜索，Esc 退出搜索或收起。拖动卡片到 Pinboard 收藏。智能页可授权或撤销 MCP 客户端，本机 stdio 连接支持持久凭证；旧配置每次会话需要批准。"))
+                Text(L("使用设定的快捷键唤醒；单击选择，⌘点击增减选择，Shift 连选，⌘A 全选。回车或双击粘贴。直接输入即可搜索，Esc 退出搜索或收起。拖动卡片到 Pinboard 收藏。智能页可授权或撤销 MCP 客户端，本机 stdio 连接支持持久凭证；旧配置每次会话需要批准。"))
             }
     }
 
@@ -270,7 +274,13 @@ struct SettingsView: View {
     private var shortcuts: some View {
         Group {
             group(verticalPadding: 0) { shortcutRow(.activate); Divider(); shortcutRow(.stack) }
-            group(verticalPadding: 0) { shortcutRow(.nextBoard); Divider(); shortcutRow(.previousBoard) }
+            group(verticalPadding: 0) {
+                Text(L("仅在面板内生效")).font(.caption).foregroundStyle(.secondary).padding(.vertical, 8)
+                ForEach(ShortcutAction.allCases.filter { !$0.isGlobal }) { action in
+                    Divider()
+                    shortcutRow(action)
+                }
+            }
             group(verticalPadding: 0) {
                 HStack {
                     Text(L("快速粘贴")).font(.system(size: 13)); Spacer()
@@ -309,7 +319,13 @@ struct SettingsView: View {
         HStack {
             Text(action.title).font(.system(size: 13)); Spacer()
             HStack(spacing: 0) {
-                ShortcutRecorder(binding: preferences.binding(for: action), global: action.isGlobal, change: { changeShortcut(action, $0) }, recordingChanged: recordingChanged).frame(width: 98, height: 24)
+                ShortcutRecorder(binding: preferences.binding(for: action), global: action.isGlobal, change: { candidate in
+                    if let candidate, let error = preferences.shortcutError(candidate, for: action) {
+                        state.shortcutError = error
+                        return
+                    }
+                    changeShortcut(action, candidate)
+                }, recordingChanged: recordingChanged).frame(width: 98, height: 24)
                 Button { changeShortcut(action, nil) } label: { Image(systemName: "xmark").font(.system(size: 10)).frame(width: 20, height: 24) }
                     .buttonStyle(.plain).disabled(preferences.binding(for: action) == nil).accessibilityLabel(L("删除%@快捷键", action.title))
             }.background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))

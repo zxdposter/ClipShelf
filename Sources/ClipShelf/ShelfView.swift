@@ -82,6 +82,8 @@ struct ShelfView: View {
         .animation(motion, value: model.history.boards)
         .onReceive(model.preferences.$cardGradientEnabled.dropFirst()) { _ in model.objectWillChange.send() }
         .onReceive(model.preferences.$quickPasteFromVisibleCards.dropFirst()) { _ in model.objectWillChange.send() }
+        .onReceive(model.preferences.$bindings.dropFirst()) { _ in model.objectWillChange.send() }
+        .onReceive(model.preferences.$disabledBindings.dropFirst()) { _ in model.objectWillChange.send() }
         .onChange(of: model.creatingBoard) { _, value in if !value { boardFocused = false } }
         .onChange(of: model.editingBoardID) { _, id in if id == nil { boardFocused = false } }
         .alert(L("新建收藏集"), isPresented: $model.namingDroppedBoard) {
@@ -121,7 +123,7 @@ struct ShelfView: View {
                             }.buttonStyle(ShelfHoverStyle()).foregroundStyle(model.dropTargetNewBoard ? ShelfDesign.accent : .secondary)
                                 .background(model.dropTargetNewBoard ? ShelfDesign.accent.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 8))
                                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(ShelfDesign.accent, lineWidth: model.dropTargetNewBoard ? 2 : 0))
-                                .accessibilityLabel(L("创建 Pinboard")).help(L("创建收藏集 (⇧⌘N)，或拖入卡片后命名"))
+                                .accessibilityLabel(L("创建 Pinboard")).help(model.preferences.menuTitle(.newBoard, label: L("新建收藏集，或拖入卡片后命名")))
                                 .dropDestination(for: String.self) { items, _ in model.dropToNewBoard(items) } isTargeted: { model.dropTargetNewBoard = $0 }
                         }.padding(.vertical, 3)
                     }.scrollIndicators(.hidden)
@@ -135,8 +137,8 @@ struct ShelfView: View {
                     Button(L("顺序粘贴")) { model.startStack(); model.resetSelection() }
                     Button(L("设置…"), action: openSettings)
                     Divider()
-                    Button(L("创建收藏集…")) { model.beginBoardEdit() }
-                    Button(L("新建智能收藏集…")) { model.tool = .smart(nil) }.disabled(model.history.boards.count >= 100)
+                    Button(model.preferences.menuTitle(.newBoard, label: L("创建收藏集…"))) { model.beginBoardEdit() }
+                    Button(model.preferences.menuTitle(.smartBoard)) { model.tool = .smart(nil) }.disabled(model.history.boards.count >= 100)
                     Button(L("新建粘贴模板…")) { model.tool = .template("") }
                     Button(L("退出 ClipShelf")) { NSApp.terminate(nil) }
                 } label: { Image(systemName: "ellipsis").font(.system(size: 16)).frame(width: 28, height: 28) }
@@ -153,7 +155,7 @@ struct ShelfView: View {
                 if !model.searchShown { model.searchShown = true }
                 (model.searchField as? ShelfSearchField.SearchField)?.focusForSearch()
             } label: { Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .medium)).scaleEffect(model.searchShown ? 1 : 1.18).foregroundStyle(model.searchShown ? .secondary : .primary).frame(width: 32, height: 32) }
-                .buttonStyle(ShelfHoverStyle()).accessibilityLabel(L("搜索")).help(L("搜索 (⌘F)"))
+                .buttonStyle(ShelfHoverStyle()).accessibilityLabel(L("搜索")).help(model.preferences.menuTitle(.search))
             if model.searchShown && !model.selectedSourceApps.isEmpty {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 4) {
@@ -557,18 +559,18 @@ private struct ClipCard: View {
                 }
                 Button(L("粘贴到 %@", model.pasteTargetName), action: copy).keyboardShortcut(.return, modifiers: [])
                 Button(L("以纯文本粘贴"), action: pastePlain).keyboardShortcut(.return, modifiers: .shift)
-                Button(L("转换后粘贴…")) { model.transformMenu = PasteTransformMenu(clip) }.keyboardShortcut("k")
+                Button(model.preferences.menuTitle(.transform)) { model.transformMenu = PasteTransformMenu(clip) }
                 let targets = model.targets(for: clip)
                 if ShelfTool.canMerge(targets) {
-                    Button(L("合并粘贴…")) { model.tool = .merge(targets) }
+                    Button(model.preferences.menuTitle(.merge, label: L("合并粘贴…"))) { model.tool = .merge(targets) }
                 } else if targets.count == 1 && [.text, .link].contains(clip.kind) {
-                    Button(L("粘贴模板…")) { model.tool = .template(clip.text) }
+                    Button(model.preferences.menuTitle(.template, label: L("粘贴模板…"))) { model.tool = .template(clip.text) }
                 }
                 Button(L("复制")) { model.copy(model.targets(for: clip)) }.keyboardShortcut("c")
                 Divider()
-                if [.text, .link, .color].contains(clip.kind) { Button(L("编辑")) { model.beginTextEdit(clip) }.keyboardShortcut("e") }
-                if clip.kind == .image { Button(L("编辑")) { model.beginImageEdit(clip) }.keyboardShortcut("e") }
-                Button(L("重命名")) { model.beginRename(clip) }.keyboardShortcut("r")
+                if [.text, .link, .color].contains(clip.kind) { Button(model.preferences.menuTitle(.edit)) { model.beginTextEdit(clip) } }
+                if clip.kind == .image { Button(model.preferences.menuTitle(.edit)) { model.beginImageEdit(clip) } }
+                Button(model.preferences.menuTitle(.rename)) { model.beginRename(clip) }
                 if !model.smartBoardSelected {
                     Button(model.selectedBoardID == nil ? L("删除") : L("移出当前收藏集"), role: model.selectedBoardID == nil ? .destructive : nil, action: remove).keyboardShortcut(.delete, modifiers: [])
                 }
@@ -582,7 +584,7 @@ private struct ClipCard: View {
                 }
                 Divider()
                 Button(L("预览")) { model.previewID = clip.id }.keyboardShortcut(.space, modifiers: [])
-                Button(L("查看前后复制记录")) { model.showCopyContext(clip) }
+                Button(model.preferences.menuTitle(.nearby)) { model.showCopyContext(clip) }
                 Button(L("分享")) { sharingShown = true }
 
     }

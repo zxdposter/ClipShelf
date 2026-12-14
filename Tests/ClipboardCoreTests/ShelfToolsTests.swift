@@ -5,6 +5,33 @@ import ClipboardCore
 @testable import ClipShelf
 
 struct ShelfToolsTests {
+    @Test @MainActor func panelShortcutsRoundTripAndRespectExistingBindings() throws {
+        let suite = "ClipShelf.keys." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = Preferences(defaults: defaults)
+        for action in ShortcutAction.allCases {
+            #expect(preferences.shortcutError(action.defaultBinding, for: action) == nil)
+        }
+        let binding = ShortcutAction.template.defaultBinding
+        #expect(preferences.shortcutError(binding, for: .merge) != nil)
+        preferences.setBinding(binding, for: .nextBoard)
+        #expect(preferences.binding(for: .template) == nil)
+        let custom = KeyBinding(keyCode: UInt32(kVK_ANSI_B), modifiers: UInt32(cmdKey), key: "B")
+        preferences.setBinding(custom, for: .template)
+        preferences.setBinding(nil, for: .merge)
+        let restored = Preferences(defaults: defaults)
+        #expect(restored.binding(for: .merge) == nil)
+        #expect(restored.binding(for: .template) == custom)
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+            windowNumber: 0, context: nil, characters: "b", charactersIgnoringModifiers: "b", isARepeat: false, keyCode: UInt16(kVK_ANSI_B)))
+        #expect(restored.panelAction(for: event) == .template)
+        #expect(restored.shortcutError(KeyBinding(keyCode: 8, modifiers: UInt32(cmdKey), key: "C"), for: .merge) != nil)
+        for action in ShortcutAction.allCases { restored.setBinding(action.defaultBinding, for: action) }
+        #expect(restored.panelAction(for: event) == nil)
+        #expect(restored.binding(for: .merge) == ShortcutAction.merge.defaultBinding)
+    }
+
     @Test func panelsStayAboveShelfOnSmallAndOffsetScreens() {
         for screen in [NSRect(x: -1440, y: 90, width: 1440, height: 900), NSRect(x: 0, y: 0, width: 720, height: 600)] {
             let shelf = ShelfGeometry.shown(in: screen)
@@ -16,6 +43,23 @@ struct ShelfToolsTests {
                 #expect(frame.height > 0)
             }
         }
+    }
+
+    @Test @MainActor func panelActionsUseCurrentSelection() throws {
+        let model = ClipboardModel(demo: true, preferences: isolatedPreferences())
+        let clips = ["one", "two"].map { Clip(kind: .text, text: $0, sourceName: "Notes", sourceBundle: "notes", items: [], identity: Data($0.utf8)) }
+        model.history = History(clips: clips)
+        model.resetSelection()
+        model.performPanelAction(.merge)
+        #expect(model.tool == nil)
+        model.performPanelAction(.template)
+        guard case .template("one") = model.tool else { Issue.record("Wrong template source"); return }
+        model.selection.selectAll(in: model.visibleIDs)
+        model.performPanelAction(.merge)
+        guard case .merge(let chosen) = model.tool else { Issue.record("Missing merge"); return }
+        #expect(chosen == clips)
+        model.performPanelAction(.smartBoard)
+        guard case .smart(nil) = model.tool else { Issue.record("Missing rule editor"); return }
     }
 
     @Test func templateSubstitutionIsSinglePass() {

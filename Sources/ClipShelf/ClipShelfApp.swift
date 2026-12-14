@@ -148,6 +148,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             if let context = self.model.copyContext {
                 guard self.model.previewID == nil else { return event }
+                if self.model.preferences.binding(for: .transform)?.matches(event) == true {
+                    self.model.performPanelAction(.transform)
+                    return nil
+                }
                 switch event.keyCode {
                 case 53: self.model.closeCopyContext()
                 case 123, 124: context.move(event.keyCode == 123 ? -1 : 1)
@@ -158,7 +162,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     guard let clip = context.selected, event.modifierFlags.contains(.command) else { return event }
                     switch event.charactersIgnoringModifiers {
                     case "c": self.model.copy(clip)
-                    case "k": self.model.transformMenu = PasteTransformMenu(clip)
                     default: return event
                     }
                 }
@@ -174,13 +177,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 return nil
             }
             if self.model.locked { return event }
-            if event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command), event.charactersIgnoringModifiers == "f" {
-                if !self.model.searchShown { self.model.searchShown = true }
-                self.focusSearch()
+            let isSearchEditor = editor != nil && self.model.searchField?.currentEditor() === editor
+            let typing = editor != nil && (!isSearchEditor || self.model.searchShown)
+            if self.model.previewID == nil, !typing, let action = self.model.preferences.panelAction(for: event) {
+                if action == .search {
+                    self.model.searchShown = true
+                    self.focusSearch()
+                } else {
+                    self.model.performPanelAction(action)
+                }
                 return nil
-            }
-            if event.modifierFlags.contains([.command, .shift]), event.charactersIgnoringModifiers?.lowercased() == "n" {
-                self.model.beginBoardEdit(); return nil
             }
             if event.keyCode == 48, event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
                self.model.renamingID == nil, !self.model.creatingBoard, self.model.editingBoardID == nil {
@@ -192,18 +198,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if self.model.quickPasteHeld, let index = digits[event.keyCode], let clip = self.model.quickPasteClip(number: index + 1) {
                 self.paste([clip]); return nil
             }
-            let isSearchEditor = editor != nil && self.model.searchField?.currentEditor() === editor
-            if let editor, !isSearchEditor || self.model.searchShown {
-                if event.modifierFlags.contains(.command) {
-                    switch event.charactersIgnoringModifiers {
-                    case "a": editor.selectAll(nil); return nil
-                    case "c": editor.copy(nil); return nil
-                    case "x": editor.cut(nil); return nil
-                    case "v": editor.paste(nil); return nil
-                    default: break
-                    }
-                }
-                return event
+            if let editor, typing {
+                return editorEvent(editor)
             }
             if event.modifierFlags.intersection([.command, .shift, .control, .option]) == .command,
                event.charactersIgnoringModifiers == "z" {
@@ -212,27 +208,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if event.keyCode == 49, event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
                 self.model.togglePreview(); return nil
             }
-            if let next = self.model.preferences.binding(for: .nextBoard), next.matches(event) { self.model.advanceBoard(1); return nil }
-            if let previous = self.model.preferences.binding(for: .previousBoard), previous.matches(event) { self.model.advanceBoard(-1); return nil }
             if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "a" {
                 self.model.selection.selectAll(in: self.model.visibleIDs); return nil
             }
             if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "c" {
                 self.model.copy(self.model.selectedClips); return nil
             }
-            if let clip = self.model.visible.first(where: { $0.id == self.model.selectedID && self.model.selection.ids.contains($0.id) }) {
-                if event.modifierFlags.intersection([.command, .shift, .control, .option]) == .command,
-                   event.charactersIgnoringModifiers == "k", self.model.previewID == nil {
-                    self.model.transformMenu = PasteTransformMenu(clip)
-                    return nil
-                }
-                if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "e" {
-                    if clip.kind == .image { self.model.beginImageEdit(clip) }
-                    else if [.text, .link, .color].contains(clip.kind) { self.model.beginTextEdit(clip) }
-                    return nil
-                }
-                if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "r" { self.model.beginRename(clip); return nil }
-                if event.keyCode == 51 { self.model.remove(clip); return nil }
+            if event.keyCode == 51, let clip = self.model.visible.first(where: { $0.id == self.model.selectedID && self.model.selection.ids.contains($0.id) }) {
+                self.model.remove(clip); return nil
             }
             if event.keyCode == 36 {
                 self.paste(self.model.selectedClips)
