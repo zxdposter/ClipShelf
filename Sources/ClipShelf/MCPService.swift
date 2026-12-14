@@ -48,7 +48,10 @@ enum MCPService {
             case "get_item":
                 guard let value = args["id"] as? String, let uuid = UUID(uuidString: value), let clip = history.clips.first(where: { $0.id == uuid }) else { return failure(-32602, "Item not found") }
                 payload = item(clip)
-            case "list_pinboards": payload = history.boards.map { ["id": $0.id.uuidString, "name": $0.name, "itemIDs": $0.clipIDs.map(\.uuidString)] as [String: Any] }
+            case "list_pinboards": payload = history.boards.map { board in
+                let ids = board.rule?.matches(in: history.clips).map(\.id) ?? board.clipIDs
+                return ["id": board.id.uuidString, "name": board.name, "itemIDs": ids.map(\.uuidString)] as [String: Any]
+            }
             default: return failure(-32601, "Unknown tool")
             }
             guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]), let text = String(data: data, encoding: .utf8) else { return failure(-32603, "Unable to encode result") }

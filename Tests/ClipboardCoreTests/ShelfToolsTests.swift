@@ -17,4 +17,22 @@ struct ShelfToolsTests {
             }
         }
     }
+
+    @Test func smartMembershipIsDynamicAndDoesNotPinOrExposeRules() throws {
+        let clip = Clip(kind: .text, text: "Demo", sourceName: "Notes", sourceBundle: "notes", items: [], identity: Data("Demo".utf8))
+        var history = History(clips: [clip], boards: [])
+        var rule = BoardRule()
+        #expect(throws: HistoryError.self) { try history.saveSmartBoard(id: nil, name: "Demo", rule: rule) }
+        rule.apps = "Notes, OtherApp"
+        let id = try history.saveSmartBoard(id: nil, name: "Demo", rule: rule)
+        history.addToBoard(clipID: clip.id, boardID: id)
+        #expect(history.boards.first?.clipIDs.isEmpty == true)
+        let request: [String: Any] = ["id": 1, "method": "tools/call", "params": ["name": "list_pinboards", "arguments": [String: Any]()]]
+        let reply = try #require(MCPService.response(request, history: history, authorized: true))
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: reply), as: UTF8.self)
+        #expect(json.contains(clip.id.uuidString))
+        #expect(!json.contains("OtherApp"))
+        history.prune(before: clip.copiedAt.addingTimeInterval(1))
+        #expect(history.clips.isEmpty)
+    }
 }

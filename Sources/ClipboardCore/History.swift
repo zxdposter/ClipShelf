@@ -161,7 +161,30 @@ public struct Clip: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
+public struct BoardRule: Codable, Equatable, Sendable {
+    public var kinds: Set<ClipKind> = []
+    public var apps = ""
+    public var contains = ""
+    public var days = 0
+    public init() {}
+    private var sources: [String] {
+        apps.components(separatedBy: CharacterSet(charactersIn: ",，")).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+    public var valid: Bool { days >= 0 && (!kinds.isEmpty || !sources.isEmpty || !contains.isEmpty || days > 0) }
+    public func matches(in clips: [Clip], now: Date = Date()) -> [Clip] {
+        let names = Set(sources.map { $0.lowercased() })
+        let cutoff = now.addingTimeInterval(-Double(days) * 86400)
+        return clips.filter { clip in
+            (kinds.isEmpty || kinds.contains(clip.kind)) &&
+            (days == 0 || (clip.captures?.first?.date ?? clip.copiedAt) >= cutoff) &&
+            (names.isEmpty || names.contains(clip.sourceBundle.lowercased()) || names.contains(clip.sourceName.lowercased())) &&
+            (contains.isEmpty || clip.text.localizedCaseInsensitiveContains(contains))
+        }
+    }
+}
+
 public struct Pinboard: Codable, Identifiable, Equatable, Sendable {
+    public fileprivate(set) var rule: BoardRule?
     public let id: UUID
     public var name: String
     public var color: Int
@@ -202,6 +225,17 @@ public struct History: Sendable {
         boards.append(board)
         return board.id
     }
+    @discardableResult public mutating func saveSmartBoard(id: UUID?, name: String, rule: BoardRule) throws -> UUID {
+        guard rule.valid else { throw HistoryError.invalidBoard }
+        let key: UUID
+        if let id {
+            guard let board = boards.first(where: { $0.id == id }), board.rule != nil else { throw HistoryError.invalidBoard }
+            try editBoard(id: id, name: name, color: board.color)
+            key = id
+        } else { key = try addBoard(name: name, color: 4) }
+        if let index = boards.firstIndex(where: { $0.id == key }) { boards[index].rule = rule }
+        return key
+    }
     public mutating func editBoard(id: UUID, name: String, color: Int) throws {
         guard let index = boards.firstIndex(where: { $0.id == id }) else { return }
         var next = boards[index]; next.name = name; next.color = color
@@ -227,7 +261,7 @@ public struct History: Sendable {
     public mutating func addToBoard(clipID: UUID, boardID: UUID) {
         guard clips.contains(where: { $0.id == clipID }),
               let index = boards.firstIndex(where: { $0.id == boardID }),
-              !boards[index].clipIDs.contains(clipID) else { return }
+              boards[index].rule == nil, !boards[index].clipIDs.contains(clipID) else { return }
         boards[index].clipIDs.insert(clipID, at: 0)
     }
     public mutating func removeFromBoard(clipID: UUID, boardID: UUID) {
@@ -416,6 +450,7 @@ public struct History: Sendable {
         guard boards.count <= 100, Set(boards.map(\.id)).count == boards.count,
               boards.allSatisfy({ !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.name.count <= 80 &&
                   (0..<6).contains($0.color) &&
+                  ($0.rule == nil || ($0.rule?.valid == true && $0.clipIDs.isEmpty)) &&
                   Set($0.clipIDs).count == $0.clipIDs.count && Set($0.clipIDs).isSubset(of: ids) })
         else { throw HistoryError.invalidArchive }
         return History(clips: clips, boards: boards)

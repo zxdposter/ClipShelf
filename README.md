@@ -107,6 +107,12 @@ Each app can link to one collection. Multiple apps can share a collection. Right
 
 </details>
 
+## Smart collections (development build)
+
+Choose **… → New Smart Collection…**. For example, select Link, enter `Safari, Google Chrome` as the sources, enter `github.com` as the content filter, and choose the last seven days. Links copied in either app appear when they also match the content and time filters.
+
+Right-click the ✨ tab to edit rules or link an app. Smart collections filter history automatically. You cannot drag cards into them or delete cards from them. Matching cards still expire unless pinned to a regular collection.
+
 ## Search and preview
 
 Start typing with the shelf open, or press **⌘F**. Search content, saved titles, source apps, and English or Chinese text inside images. To find `中文`, try `zhongwen` or `zw`.
@@ -206,7 +212,7 @@ Use **Settings → General** to choose English or Chinese, open at login, play s
 
 - **Capture** — Choose **… → Pause Capture** to stop recording temporarily. Exclude apps in **Settings → Privacy**. ClipShelf skips content marked confidential or transient by default. Some apps omit these markers, so consider excluding password managers.
 - **Network and screen sharing** — History and image text recognition stay on your Mac. **Generate Link Previews** is off by default. Enabling it contacts websites and may affect one-time links. You can turn off **Show During Screen Sharing**. Results depend on macOS and the capture tool.
-- **Retention** — The default is one month. In **Settings → General**, choose one day, week, month, year, or forever. Cards in collections do not expire. Each retained card keeps its latest occurrence. Older repeats follow the retention period. There is no item count, per-item size, or total storage limit.
+- **Retention** — The default is one month. In **Settings → General**, choose one day, week, month, year, or forever. Cards pinned to regular collections do not expire. Smart collections follow the same retention period as history. Each retained card keeps its latest occurrence. Older repeats follow the retention period. There is no item count, per-item size, or total storage limit.
 - **AI tools** — MCP is off by default. Enable it in **Settings → Intelligence** to authorize read-only access to saved text and collections. Keep the connection configuration private. Its credential allows reconnection until revoked. See the [MCP guide](docs/MCP.md).
 
 **Before backing up or moving your history, quit ClipShelf and copy the entire directory.**

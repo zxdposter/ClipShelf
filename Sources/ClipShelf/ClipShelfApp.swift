@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if let self, self.toolPanel != nil, event.window === self.window {
                 if self.model.copyContext != nil { self.model.closeCopyContext() }
                 if self.model.transformMenu != nil { self.model.transformMenu = nil }
+                if self.model.tool != nil { self.model.tool = nil }
             }
             return event
         }
@@ -117,6 +118,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 case "v": editor.paste(nil); return nil
                 default: return event
                 }
+            }
+            if self.model.tool != nil {
+                if event.keyCode == 53 { self.model.tool = nil; return nil }
+                if let editor { return editorEvent(editor) }
+                return event
             }
             if let menu = self.model.transformMenu {
                 switch event.keyCode {
@@ -298,9 +304,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             openSettings: { [weak self] in self?.showSettings() },
             enableCapture: { [weak self] in self?.enableCapture() },
             paste: { [weak self] clips, plain in self?.paste(clips, forcePlain: plain) }))
-        toolObserver = model.$transformMenu.combineLatest(model.$copyContext)
-            .sink { [weak self] menu, context in
-                let accessory = menu.map(ShelfAccessory.transform) ?? context.map(ShelfAccessory.nearby)
+        toolObserver = model.$tool.combineLatest(model.$transformMenu, model.$copyContext)
+            .sink { [weak self] tool, menu, context in
+                let accessory = menu.map(ShelfAccessory.transform) ?? context.map(ShelfAccessory.nearby) ?? tool.map(ShelfAccessory.tool)
                 self?.presentTool(accessory)
             }
         privacyObserver = model.preferences.$showInScreenSharing.sink { [weak self] visible in
@@ -552,6 +558,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         hiding = true
         model.updateQuickPasteModifier([])
         model.transformMenu = nil
+        model.tool = nil
         model.closeCopyContext()
         model.renamingID = nil
         transitionID += 1

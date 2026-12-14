@@ -51,7 +51,7 @@ struct ShelfView: View {
                 if model.searchPending { Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity) }
                 else { VStack(spacing: 12) {
                     ShelfIllustration(searching: model.searchActive).frame(width: 150, height: 94)
-                    Text(model.searchActive ? L("没有找到匹配的内容") : (model.selectedBoardID == nil ? L("留住刚刚复制的灵感") : L("把值得留下的内容，放进这个收藏集")))
+                    Text(model.searchActive || model.smartBoardSelected ? L("没有找到匹配的内容") : (model.selectedBoardID == nil ? L("留住刚刚复制的灵感") : L("把值得留下的内容，放进这个收藏集")))
                         .font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
                     Text(!model.searchActive ? L("复制文字、图片或文件，即可开始收集") : L("试试更短的关键词，或切换内容类型")).font(.system(size: 12)).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity) }
@@ -136,6 +136,7 @@ struct ShelfView: View {
                     Button(L("设置…"), action: openSettings)
                     Divider()
                     Button(L("创建收藏集…")) { model.beginBoardEdit() }
+                    Button(L("新建智能收藏集…")) { model.tool = .smart(nil) }.disabled(model.history.boards.count >= 100)
                     Button(L("退出 ClipShelf")) { NSApp.terminate(nil) }
                 } label: { Image(systemName: "ellipsis").font(.system(size: 16)).frame(width: 28, height: 28) }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel(L("更多")).id(localization.language)
@@ -238,7 +239,7 @@ struct ShelfView: View {
         .shadow(color: .black.opacity(model.searchShown ? 0.035 : 0), radius: 3, y: 1)
         .animation(searchMotion, value: model.searchShown)
         .background {
-            SourceSuggestionPanel(isPresented: model.transformMenu == nil && model.copyContext == nil && model.searchShown && !model.suggestedSourceApps.isEmpty,
+            SourceSuggestionPanel(isPresented: model.tool == nil && model.transformMenu == nil && model.copyContext == nil && model.searchShown && !model.suggestedSourceApps.isEmpty,
                                   visibleInSharing: model.preferences.showInScreenSharing) {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(model.suggestedSourceApps.enumerated()), id: \.element.id) { index, app in
@@ -298,16 +299,21 @@ struct ShelfView: View {
                     Image(systemName: "link").font(.system(size: 10)).foregroundStyle(.secondary)
                 }
                 Image(systemName: "plus.circle.fill").foregroundStyle(boardColors[board.color]).opacity(model.dropTargetBoardID == board.id ? 1 : 0)
-                    .overlay { if model.dropTargetBoardID != board.id { Text("\(board.clipIDs.count)").font(.system(size: 10)).foregroundStyle(.secondary) } }
+                    .overlay {
+                        if model.dropTargetBoardID != board.id {
+                            if board.rule != nil { Image(systemName: "sparkles").font(.caption).accessibilityLabel(L("智能收藏集")) }
+                            else { Text("\(board.clipIDs.count)").font(.system(size: 10)).foregroundStyle(.secondary) }
+                        }
+                    }
             }.padding(.horizontal, 10).frame(height: 28)
                 .background(model.dropTargetBoardID == board.id ? boardColors[board.color].opacity(0.22) : (model.selectedBoardID == board.id ? Color.primary.opacity(0.09) : .clear), in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(boardColors[board.color], lineWidth: model.dropTargetBoardID == board.id ? 2 : 0))
                 .shadow(color: boardColors[board.color].opacity(model.dropTargetBoardID == board.id ? 0.25 : 0), radius: 5)
                 .animation(motion, value: model.dropTargetBoardID == board.id)
-        }.buttonStyle(ShelfHoverStyle()).accessibilityLabel(L("分组：%@", board.name)).help(L("拖入卡片以加入「%@」", board.name))
+        }.buttonStyle(ShelfHoverStyle()).accessibilityLabel(L("分组：%@", board.name)).help(board.rule == nil ? L("拖入卡片以加入「%@」", board.name) : L("智能收藏集"))
             .draggable("board:\(board.id.uuidString)")
             .dropDestination(for: String.self) { items, _ in model.drop(items, on: board) } isTargeted: { targeted in
-                if targeted { model.dropTargetBoardID = board.id }
+                if targeted && board.rule == nil { model.dropTargetBoardID = board.id }
                 else if model.dropTargetBoardID == board.id { model.dropTargetBoardID = nil }
             }
             .contextMenu {
@@ -321,6 +327,7 @@ struct ShelfView: View {
                     }
                     Divider()
                 }
+                if board.rule != nil { Button(L("编辑规则…")) { model.tool = .smart(board) } }
                 Button(L("重命名…")) { model.beginBoardEdit(board) }
                 Menu(L("颜色")) {
                     ForEach(0..<boardColors.count, id: \.self) { index in
@@ -555,10 +562,12 @@ private struct ClipCard: View {
                 if [.text, .link, .color].contains(clip.kind) { Button(L("编辑")) { model.beginTextEdit(clip) }.keyboardShortcut("e") }
                 if clip.kind == .image { Button(L("编辑")) { model.beginImageEdit(clip) }.keyboardShortcut("e") }
                 Button(L("重命名")) { model.beginRename(clip) }.keyboardShortcut("r")
-                Button(model.selectedBoardID == nil ? L("删除") : L("移出当前收藏集"), role: model.selectedBoardID == nil ? .destructive : nil, action: remove).keyboardShortcut(.delete, modifiers: [])
+                if !model.smartBoardSelected {
+                    Button(model.selectedBoardID == nil ? L("删除") : L("移出当前收藏集"), role: model.selectedBoardID == nil ? .destructive : nil, action: remove).keyboardShortcut(.delete, modifiers: [])
+                }
                 Divider()
                 Menu(L("固定")) {
-                    ForEach(model.history.boards) { board in
+                    ForEach(model.history.boards.filter { $0.rule == nil }) { board in
                         Button { model.add(clip, to: board) } label: { Label { Text(board.name) } icon: { Image(nsImage: pinboardMenuIcon(color: board.color, pinned: board.clipIDs.contains(clip.id))) } }
                     }
                     Divider()

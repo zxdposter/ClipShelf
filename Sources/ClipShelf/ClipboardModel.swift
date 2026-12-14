@@ -362,6 +362,14 @@ final class ClipboardModel: ObservableObject {
         copyContext = nil
     }
     @Published var transformMenu: PasteTransformMenu?
+    @Published var tool: ShelfTool?
+    var smartBoardSelected: Bool { history.boards.first { $0.id == selectedBoardID }?.rule != nil }
+
+    func saveRule(_ board: Pinboard?, name: String, rule: BoardRule) {
+        var id: UUID?
+        commit { id = try $0.saveSmartBoard(id: board?.id, name: name, rule: rule) }
+        if let id { tool = nil; clearSearch(); selectBoard(id) }
+    }
     var onTransformedCopy: (() -> Void)?
 
     @discardableResult
@@ -602,7 +610,7 @@ final class ClipboardModel: ObservableObject {
         if let visibleCache { return visibleCache }
         var cards = history.clips
         if let board = history.boards.first(where: { $0.id == selectedBoardID }) {
-            cards = clips(inOrder: board.clipIDs)
+            cards = board.rule?.matches(in: cards) ?? clips(inOrder: board.clipIDs)
         }
         if filter != nil || !selectedSourceIDs.isEmpty || hasSearchResults {
             cards = cards.filter {
@@ -630,6 +638,7 @@ final class ClipboardModel: ObservableObject {
         query = text
     }
     func prepareForApp(bundleID: String?, name: String?) {
+        visibleCache = nil
         targetBundleID = bundleID?.isEmpty == false ? bundleID : nil
         pasteTargetName = name ?? targetBundleID ?? L("当前应用")
         selectInitialBoard()
@@ -711,6 +720,7 @@ final class ClipboardModel: ObservableObject {
         var changed = false
         commit { history in
             for string in strings {
+                if board.rule != nil && !string.hasPrefix("board:") { continue }
                 if string.hasPrefix("clips:") {
                     let ids = string.dropFirst(6).split(separator: ",").compactMap { UUID(uuidString: String($0)) }
                     for id in ids.reversed() where history.clips.contains(where: { $0.id == id }) {
@@ -788,7 +798,18 @@ final class ClipboardModel: ObservableObject {
 
     func poll() {
         guard !locked else { return }
-        if Date() >= nextPrune { pruneExpired(); nextPrune = Date().addingTimeInterval(60) }
+        if Date() >= nextPrune {
+            pruneExpired()
+            if let cached = visibleCache, let boardID = selectedBoardID,
+               let rule = history.boards.first(where: { $0.id == boardID })?.rule, rule.days > 0 {
+                visibleCache = nil
+                if visibleIDs != cached.ids {
+                    if !selection.ids.isSubset(of: Set(visibleIDs)) { resetSelection() }
+                    else { objectWillChange.send() }
+                }
+            }
+            nextPrune = Date().addingTimeInterval(60)
+        }
         let change = pasteboard.changeCount
         if paused { lastChange = change; pendingAt = nil; return }
         if change != lastChange { lastChange = change; pendingAt = Date(); return }
@@ -959,7 +980,7 @@ final class ClipboardModel: ObservableObject {
         return true
     }
     func remove(_ clip: Clip) {
-        guard !locked else { return }
+        guard !locked, !smartBoardSelected else { return }
         let clips = targets(for: clip)
         let boardID = selectedBoardID
         let snapshot = boardID.map { id in History(clips: history.clips, boards: history.boards.filter { $0.id == id }) } ?? history
