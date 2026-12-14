@@ -120,7 +120,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             }
             if self.model.tool != nil {
-                if event.keyCode == 53 { self.model.tool = nil; return nil }
+                if event.keyCode == 53 {
+                    if self.model.choosingRuleSources { self.model.choosingRuleSources = false }
+                    else { self.model.tool = nil }
+                    return nil
+                }
                 if let editor { return editorEvent(editor) }
                 return event
             }

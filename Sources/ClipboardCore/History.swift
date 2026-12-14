@@ -167,7 +167,7 @@ public struct BoardRule: Codable, Equatable, Sendable {
     public var contains = ""
     public var days = 0
     public init() {}
-    private var sources: [String] {
+    public var sources: [String] {
         apps.components(separatedBy: CharacterSet(charactersIn: ",，")).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
     public var valid: Bool { days >= 0 && (!kinds.isEmpty || !sources.isEmpty || !contains.isEmpty || days > 0) }

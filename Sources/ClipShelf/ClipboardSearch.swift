@@ -24,9 +24,12 @@ struct SourceApplication: Identifiable, Equatable {
     let bundle: String
     private let pinyin: [String]
     init(_ clip: Clip) {
-        id = Self.id(for: clip)
-        name = clip.sourceName.isEmpty ? L("未知应用") : clip.sourceName
-        bundle = clip.sourceBundle
+        self.init(name: clip.sourceName, bundle: clip.sourceBundle)
+    }
+    init(name: String, bundle: String) {
+        id = bundle.isEmpty ? "name:\(name)" : "bundle:\(bundle)"
+        self.name = name.isEmpty ? L("未知应用") : name
+        self.bundle = bundle
         pinyin = pinyinSearchTerms(name)
     }
     static func id(for clip: Clip) -> String {

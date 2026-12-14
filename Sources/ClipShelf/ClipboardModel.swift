@@ -363,7 +363,10 @@ final class ClipboardModel: ObservableObject {
         copyContext = nil
     }
     @Published var transformMenu: PasteTransformMenu?
-    @Published var tool: ShelfTool?
+    @Published var choosingRuleSources = false
+    @Published var tool: ShelfTool? {
+        didSet { if choosingRuleSources { choosingRuleSources = false } }
+    }
     func performPanelAction(_ action: ShortcutAction) {
         var card: Clip? { visible.first { $0.id == selectedID && selection.ids.contains($0.id) } }
         switch action {

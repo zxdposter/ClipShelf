@@ -115,11 +115,101 @@ struct ShelfToolPanel: View {
     }
 }
 
+extension SourceApplication {
+    static func installedForRules() -> [SourceApplication] {
+        let manager = FileManager.default
+        let roots = manager.urls(for: .applicationDirectory, in: [.localDomainMask, .systemDomainMask, .userDomainMask])
+        var result = [SourceApplication]()
+        for root in roots + roots.map({ $0.appendingPathComponent("Utilities") }) {
+            let urls = try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            for url in urls ?? [] where url.pathExtension == "app" {
+                guard let id = Bundle(url: url)?.bundleIdentifier, !id.isEmpty else { continue }
+                let name = manager.displayName(atPath: url.path)
+                result.append(SourceApplication(name: name.hasSuffix(".app") ? String(name.dropLast(4)) : name, bundle: id))
+            }
+        }
+        return result.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    func matchesRuleSource(_ value: String) -> Bool {
+        name.caseInsensitiveCompare(value) == .orderedSame || bundle.caseInsensitiveCompare(value) == .orderedSame
+    }
+}
+
+extension BoardRule {
+    mutating func toggleSource(_ app: SourceApplication) {
+        var next = sources
+        if next.contains(where: app.matchesRuleSource) {
+            next.removeAll(where: app.matchesRuleSource)
+        } else {
+            next.append(app.bundle.isEmpty ? app.name : app.bundle)
+        }
+        apps = next.joined(separator: ", ")
+    }
+}
+
+private struct RuleSourcePicker: View {
+    let history: [SourceApplication]
+    let installed: [SourceApplication]
+    @Binding var rule: BoardRule
+    let done: () -> Void
+    @ToolState private var query = ""
+
+    private var results: [SourceApplication] {
+        var seen = Set<String>()
+        let term = query.trimmingCharacters(in: .whitespaces)
+        return (history + installed).filter {
+            seen.insert($0.id.lowercased()).inserted &&
+                (term.isEmpty || $0.matches(term) || $0.bundle.localizedStandardContains(term))
+        }
+    }
+
+    var body: some View {
+        let sources = rule.sources
+        let apps = results
+        HStack {
+            Text(L("来源应用")).font(.headline)
+            TextField(L("搜索应用名称或 Bundle ID"), text: $query)
+            Button(L("不限来源")) { rule.apps = "" }.disabled(sources.isEmpty)
+            Button(L("完成"), action: done).buttonStyle(.borderedProminent)
+        }
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
+                ForEach(apps) { app in
+                    let selected = sources.contains(where: app.matchesRuleSource)
+                    Button { rule.toggleSource(app) } label: {
+                        HStack {
+                            Image(nsImage: SourceAppearance.forApp(app.bundle, fallback: "app").icon)
+                                .resizable().frame(width: 24, height: 24)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(app.name).lineLimit(1)
+                                if !app.bundle.isEmpty {
+                                    Text(app.bundle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(selected ? ShelfDesign.accent : Color.secondary.opacity(0.5))
+                        }.padding(6).contentShape(Rectangle())
+                            .background(selected ? ShelfDesign.accent.opacity(0.1) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                    }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            if apps.isEmpty { Text(L("没有找到匹配的内容")).foregroundStyle(.secondary) }
+        }
+        HStack {
+            Text(L("已选 %@ 个来源应用", sources.count)).font(.caption)
+            TextField(L("来源应用或 Bundle ID，多个用逗号分隔"), text: $rule.apps)
+        }
+    }
+}
+
 private struct RuleEditor: View {
-    let model: ClipboardModel
+    @ObservedObject var model: ClipboardModel
     let board: Pinboard?
     @ToolState private var name: String
     @ToolState private var rule: BoardRule
+    @ToolState private var installed: [SourceApplication] = []
 
     init(model: ClipboardModel, board: Pinboard?) {
         self.model = model; self.board = board
@@ -127,6 +217,19 @@ private struct RuleEditor: View {
         _rule = State(initialValue: board?.rule ?? BoardRule())
     }
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if model.choosingRuleSources {
+                RuleSourcePicker(history: model.sourceApps, installed: installed, rule: $rule) { model.choosingRuleSources = false }
+            } else {
+                form
+            }
+        }.task {
+            guard !model.demo else { return }
+            let choices = await Task.detached(priority: .utility) { SourceApplication.installedForRules() }.value
+            if !Task.isCancelled { installed = choices }
+        }
+    }
+    @ViewBuilder private var form: some View {
         let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
         HStack {
             Text(L("智能收藏集")).font(.headline)
@@ -144,7 +247,16 @@ private struct RuleEditor: View {
             }
             Text(L("不选则匹配所有类型")).font(.caption).foregroundStyle(.secondary)
         }
-        TextField(L("来源应用或 Bundle ID，多个用逗号分隔"), text: $rule.apps)
+        let apps = model.sourceApps + installed
+        let names = rule.sources.map { value in apps.first { $0.matchesRuleSource(value) }?.name ?? value }
+        Button { model.choosingRuleSources = true } label: {
+            HStack {
+                Label(L("选择来源应用…"), systemImage: "square.grid.2x2")
+                Spacer()
+                Text(names.isEmpty ? L("不限来源") : names.joined(separator: ", ")).lineLimit(1).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.caption)
+            }.frame(maxWidth: .infinity)
+        }.help(rule.apps.isEmpty ? L("不限来源") : rule.apps)
         TextField(L("内容包含"), text: $rule.contains)
         Text(L("同时满足各项条件。结果随历史更新，不会自动固定。")).foregroundStyle(.secondary)
         HStack {

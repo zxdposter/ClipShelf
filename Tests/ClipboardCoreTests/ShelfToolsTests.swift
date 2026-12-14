@@ -5,6 +5,30 @@ import ClipboardCore
 @testable import ClipShelf
 
 struct ShelfToolsTests {
+    @Test func rulePickerHandlesMultipleAppsAndLegacyNames() {
+        let first = SourceApplication(name: "Notes", bundle: "com.apple.Notes")
+        let other = SourceApplication(name: "Notes", bundle: "org.example.notes")
+        let fallback = SourceApplication(name: "工具", bundle: "")
+        var rule = BoardRule()
+        rule.apps = "Safari，NOTES"
+        rule.toggleSource(first)
+        #expect(rule.sources == ["Safari"])
+        rule.toggleSource(first)
+        rule.toggleSource(other)
+        rule.toggleSource(fallback)
+        #expect(rule.sources == ["Safari", first.bundle, other.bundle, "工具"])
+        rule.toggleSource(first)
+        #expect(rule.sources == ["Safari", other.bundle, "工具"])
+        #expect(fallback.matches("gj"))
+        let cards = [first, other, fallback].map { app in
+            Clip(kind: .text, text: app.id, sourceName: app.name, sourceBundle: app.bundle, items: [], identity: Data(app.id.utf8))
+        }
+        #expect(rule.matches(in: cards) == Array(cards.dropFirst()))
+        rule.apps = ""
+        #expect(rule.matches(in: cards) == cards)
+        #expect(!rule.valid)
+    }
+
     @Test @MainActor func panelShortcutsRoundTripAndRespectExistingBindings() throws {
         let suite = "ClipShelf.keys." + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -60,6 +84,9 @@ struct ShelfToolsTests {
         #expect(chosen == clips)
         model.performPanelAction(.smartBoard)
         guard case .smart(nil) = model.tool else { Issue.record("Missing rule editor"); return }
+        model.choosingRuleSources = true
+        model.tool = nil
+        #expect(!model.choosingRuleSources)
     }
 
     @Test func templateSubstitutionIsSinglePass() {

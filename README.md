@@ -123,7 +123,9 @@ Each app can link to one collection. Multiple apps can share a collection. Right
 
 ## Smart collections (development build)
 
-Choose **… → New Smart Collection…**. For example, select Link, enter `Safari, Google Chrome` as the sources, enter `github.com` as the content filter, and choose the last seven days. Links copied in either app appear when they also match the content and time filters.
+Choose **… → New Smart Collection…**. Select Link, click **Choose Source Apps…**, select Safari and Google Chrome, then click **Done**. Enter `github.com` as the content filter and choose the last seven days. Links copied in either app appear when they also match the content and time filters.
+
+Search by app name, pinyin, or bundle ID. For apps missing from the list, enter names or bundle IDs in the field at the bottom. **Any Source** clears the source filter. Click **Save** to apply the rule.
 
 Right-click the ✨ tab to edit rules or link an app. Smart collections filter history automatically. You cannot drag cards into them or delete cards from them. Matching cards still expire unless pinned to a regular collection.
 
