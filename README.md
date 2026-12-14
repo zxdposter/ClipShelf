@@ -90,6 +90,8 @@ Select multiple source apps, then add keywords or a content-type filter. App tok
 
 Create collections for ideas, travel plans, reusable replies, or anything worth keeping. Give each collection a name and color, then drag cards into it.
 
+Open ClipShelf from an app, right-click a collection tab and choose **Link to** that app. The collection opens automatically next time. Multiple apps can share one collection, and each app can link to one collection. Right-click the tab with the link icon to unlink it. Other apps use your last manual selection.
+
 Select several cards to organize them together. Drop cards onto **+ Collections** to create a collection as you go. Delete an unwanted card directly, and undo an accidental deletion with **⌘Z**.
 
 ![Multiple selected cards saved in the Ideas collection](docs/images/collections-en.jpg)

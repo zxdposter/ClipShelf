@@ -458,8 +458,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main!
         restingFrame = ShelfGeometry.shown(in: screen.frame)
         model.updateQuickPasteModifier(NSEvent.modifierFlags)
-        model.pasteTargetName = previousApplication?.localizedName ?? L("当前应用")
-        model.resetSelection()
+        let target = previousApplication?.isTerminated == false ? previousApplication : nil
+        model.prepareForApp(bundleID: target?.bundleIdentifier, name: target?.localizedName)
         model.presentationID = UUID()
         window.setFrame(ShelfGeometry.hidden(from: restingFrame), display: false)
         window.alphaValue = 0

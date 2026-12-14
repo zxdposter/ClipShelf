@@ -148,6 +148,8 @@ public struct Pinboard: Codable, Identifiable, Equatable, Sendable {
     public var name: String
     public var color: Int
     public var clipIDs: [UUID]
+    // Older archives omit this key. Removing the board also removes its associations.
+    public fileprivate(set) var linkedApps: Set<String>?
     public init(name: String, color: Int = 0) {
         id = UUID(); self.name = name; self.color = color; clipIDs = []
     }
@@ -193,6 +195,17 @@ public struct History: Sendable {
               board.name.count <= 80, (0..<6).contains(board.color) else { throw HistoryError.invalidBoard }
     }
     public mutating func removeBoard(id: UUID) { boards.removeAll { $0.id == id } }
+    public mutating func linkApp(_ bundleID: String, to boardID: UUID?) {
+        guard !bundleID.isEmpty, boardID == nil || boards.contains(where: { $0.id == boardID }) else { return }
+        for index in boards.indices {
+            if boards[index].id == boardID {
+                boards[index].linkedApps = (boards[index].linkedApps ?? []).union([bundleID])
+            } else {
+                boards[index].linkedApps?.remove(bundleID)
+                if boards[index].linkedApps?.isEmpty == true { boards[index].linkedApps = nil }
+            }
+        }
+    }
     public mutating func addToBoard(clipID: UUID, boardID: UUID) {
         guard clips.contains(where: { $0.id == clipID }),
               let index = boards.firstIndex(where: { $0.id == boardID }),

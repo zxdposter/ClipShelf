@@ -185,6 +185,8 @@ final class AppLocalization: ObservableObject {
         "粘贴到 %@": "Paste into %@",
         "以纯文本粘贴": "Paste as Plain Text",
         "转换后粘贴…": "Transform and Paste…",
+        "关联到 %@": "Link to %@",
+        "取消与 %@ 的关联": "Unlink from %@",
         "搜索转换操作": "Search transformations",
         "无法转换，请检查原内容或选择其他操作。": "Check the content or try another transformation.",
         "未能写入剪贴板，请重试。": "Could not write to the clipboard. Try again.",

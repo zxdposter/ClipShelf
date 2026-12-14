@@ -327,6 +327,12 @@ final class ClipboardModel: ObservableObject {
     }
     @Published var filter: ClipKind? { didSet { if filter != oldValue { visibleCache = nil; resetSelection() } } }
     @Published var selectedBoardID: UUID? { didSet { if selectedBoardID != oldValue { visibleCache = nil } } }
+    private var manualBoardID: UUID?
+    private(set) var targetBundleID: String?
+    var linkedBoardID: UUID? {
+        guard let targetBundleID else { return nil }
+        return history.boards.first { $0.linkedApps?.contains(targetBundleID) == true }?.id
+    }
     @Published var dropTargetBoardID: UUID?
     @Published var searchShown = false
     @Published var presentationID = UUID()
@@ -612,7 +618,26 @@ final class ClipboardModel: ObservableObject {
         searchField?.stringValue = text
         query = text
     }
-    func selectBoard(_ id: UUID?) { selectedBoardID = id; resetSelection() }
+    func prepareForApp(bundleID: String?, name: String?) {
+        targetBundleID = bundleID?.isEmpty == false ? bundleID : nil
+        pasteTargetName = name ?? targetBundleID ?? L("当前应用")
+        selectInitialBoard()
+    }
+    private func selectInitialBoard() {
+        selectedBoardID = linkedBoardID ?? manualBoardID
+        resetSelection()
+    }
+    func toggleAppLink(to board: Pinboard) {
+        guard let targetBundleID, !locked else { return }
+        let next = linkedBoardID == board.id ? nil : board.id
+        commit { $0.linkApp(targetBundleID, to: next) }
+        selectInitialBoard()
+    }
+    func selectBoard(_ id: UUID?) {
+        manualBoardID = id
+        selectedBoardID = id
+        resetSelection()
+    }
     func beginBoardEdit(_ board: Pinboard? = nil, clip: Clip? = nil) {
         guard !locked else { return }
         namingDroppedBoard = false
@@ -657,7 +682,9 @@ final class ClipboardModel: ObservableObject {
     func recolorBoard(_ board: Pinboard, color: Int) { commit { try $0.editBoard(id: board.id, name: board.name, color: color) } }
     func removeBoard(_ board: Pinboard) {
         commit { $0.removeBoard(id: board.id) }
-        if !storageFailed, selectedBoardID == board.id { selectBoard(nil) }
+        guard !history.boards.contains(where: { $0.id == board.id }) else { return }
+        if manualBoardID == board.id { manualBoardID = nil }
+        if selectedBoardID == board.id { selectInitialBoard() }
     }
     func add(_ clip: Clip, to board: Pinboard) {
         let clips = targets(for: clip)
@@ -716,7 +743,7 @@ final class ClipboardModel: ObservableObject {
                 self.isLoadingHistory = false
                 if reclassified { self.commit { $0 = loaded } }
                 else { self.history = loaded }
-                self.resetSelection()
+                self.selectInitialBoard()
                 self.startPolling()
             case .failure(let error):
                 self.historyLoadError = error.localizedDescription

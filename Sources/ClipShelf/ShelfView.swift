@@ -302,6 +302,9 @@ struct ShelfView: View {
             HStack(spacing: 6) {
                 Circle().fill(boardColors[board.color]).overlay(Circle().strokeBorder(.black.opacity(0.1), lineWidth: 0.5)).frame(width: 12, height: 12)
                 Text(board.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                if let target = model.targetBundleID, board.linkedApps?.contains(target) == true {
+                    Image(systemName: "link").font(.system(size: 10)).foregroundStyle(.secondary)
+                }
                 Image(systemName: "plus.circle.fill").foregroundStyle(boardColors[board.color]).opacity(model.dropTargetBoardID == board.id ? 1 : 0)
                     .overlay { if model.dropTargetBoardID != board.id { Text("\(board.clipIDs.count)").font(.system(size: 10)).foregroundStyle(.secondary) } }
             }.padding(.horizontal, 10).frame(height: 28)
@@ -316,6 +319,16 @@ struct ShelfView: View {
                 else if model.dropTargetBoardID == board.id { model.dropTargetBoardID = nil }
             }
             .contextMenu {
+                if model.targetBundleID != nil {
+                    let linked = model.linkedBoardID == board.id
+                    Button {
+                        model.toggleAppLink(to: board)
+                    } label: {
+                        Label(linked ? L("取消与 %@ 的关联", model.pasteTargetName) : L("关联到 %@", model.pasteTargetName),
+                              systemImage: linked ? "minus.circle" : "link")
+                    }
+                    Divider()
+                }
                 Button(L("重命名…")) { model.beginBoardEdit(board) }
                 Menu(L("颜色")) {
                     ForEach(0..<boardColors.count, id: \.self) { index in

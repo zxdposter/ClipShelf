@@ -6,6 +6,58 @@ import Testing
 @testable import ClipShelf
 
 struct PinboardTests {
+    @Test @MainActor func appLinksSelectTheDestinationBoardWithoutChangingManualChoice() throws {
+        let model = ClipboardModel(demo: true, preferences: isolatedPreferences())
+        let first = Pinboard(name: "A"), second = Pinboard(name: "B")
+        let card = clip("from another app")
+        var history = History(clips: [card], boards: [first, second])
+        history.addToBoard(clipID: card.id, boardID: second.id)
+        model.history = history
+        model.selectBoard(first.id)
+        model.prepareForApp(bundleID: "com.test.editor", name: "Editor")
+        #expect(model.selectedBoardID == first.id)
+        model.toggleAppLink(to: second)
+        #expect(model.selectedBoardID == second.id && model.selectedID == card.id)
+        model.prepareForApp(bundleID: "com.test.chat", name: "Chat")
+        #expect(model.selectedBoardID == first.id)
+        model.toggleAppLink(to: second)
+        model.toggleAppLink(to: first)
+        model.prepareForApp(bundleID: "com.test.editor", name: "Editor")
+        #expect(model.linkedBoardID == second.id)
+        model.selectBoard(nil)
+        model.prepareForApp(bundleID: "com.test.editor", name: "Editor")
+        #expect(model.selectedBoardID == second.id)
+        model.toggleAppLink(to: second)
+        #expect(model.selectedBoardID == nil)
+        model.prepareForApp(bundleID: "com.test.chat", name: "Chat")
+        #expect(model.linkedBoardID == first.id)
+        model.removeBoard(first)
+        #expect(model.linkedBoardID == nil && model.selectedBoardID == nil)
+        model.prepareForApp(bundleID: "", name: nil)
+        model.toggleAppLink(to: second)
+        #expect(model.targetBundleID == nil && model.linkedBoardID == nil)
+    }
+
+    @Test @MainActor func appLinksSurviveRenameAndHistoryLoadingAfterInvocation() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
+        defer { pasteboard.releaseGlobally(); try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("history.plist")
+        var history = History()
+        let id = try history.addBoard(name: "Snippets", color: 1)
+        history.linkApp("app.editor", to: id)
+        history.linkApp("app.terminal", to: id)
+        try history.editBoard(id: id, name: "Code", color: 2)
+        try history.save(to: url)
+        let model = ClipboardModel(pasteboard: pasteboard, storageURL: url, preferences: isolatedPreferences())
+        model.prepareForApp(bundleID: "app.terminal", name: "Terminal")
+        await model.waitForHistory()
+        #expect(model.selectedBoardID == id)
+        #expect(model.history.boards.last?.linkedApps == ["app.editor", "app.terminal"])
+        model.prepareForApp(bundleID: nil, name: nil)
+        #expect(model.selectedBoardID == nil)
+    }
+
     private func clip(_ text: String) -> Clip {
         Clip(kind: .text, text: text, sourceName: "test", sourceBundle: "",
              items: [[Representation(type: "public.utf8-plain-text", data: Data(text.utf8))]], identity: Data(text.utf8))
