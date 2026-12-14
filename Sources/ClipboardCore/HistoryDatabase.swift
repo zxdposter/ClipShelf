@@ -12,6 +12,8 @@ final class HistoryDatabase {
     private var payloadDirectory: URL { url.appendingPathExtension("data") }
     private var db: OpaquePointer?
     private var previous: History?
+    // The first save also collects files left by an interrupted transaction.
+    private var needsPayloadCleanup = true
     private let encoder: PropertyListEncoder = {
         let encoder = PropertyListEncoder(); encoder.outputFormat = .binary; return encoder
     }()
@@ -208,6 +210,7 @@ final class HistoryDatabase {
             let remove = try statement("DELETE FROM clips WHERE id = ?")
             defer { sqlite3_finalize(remove) }
             for id in old.keys where !ids.contains(id) {
+                needsPayloadCleanup = true
                 sqlite3_reset(remove); sqlite3_clear_bindings(remove)
                 try bind(id, to: remove, at: 1); try done(remove)
             }
@@ -231,6 +234,7 @@ final class HistoryDatabase {
                         item.elementsEqual(stored) { $0.matchesAndReusesMapping(from: $1) }
                     }
                     if prior.text != clip.text || !sameItems {
+                        needsPayloadCleanup = true
                         sqlite3_reset(payload); sqlite3_clear_bindings(payload)
                         try bind(encodedPayload(Clip.Payload(clip)), to: payload, at: 1)
                         try bind(clip.id, to: payload, at: 2); try done(payload)
@@ -254,9 +258,12 @@ final class HistoryDatabase {
             try execute("COMMIT")
             previous = history
         } catch {
+            // SQLite rollback cannot undo external file creation.
+            needsPayloadCleanup = true
             try? execute("ROLLBACK")
             throw error
         }
+        guard needsPayloadCleanup else { return }
         // Mappings keep deleted bytes alive for undo; unlink only files absent from committed records.
         try? withPayloadAccess(exclusive: true) {
             try execute("BEGIN IMMEDIATE")
@@ -275,6 +282,7 @@ final class HistoryDatabase {
                 where UUID(uuidString: name)?.uuidString == name && !retained.contains(name) {
                 try FileManager.default.removeItem(at: payloadDirectory.appendingPathComponent(name))
             }
+            needsPayloadCleanup = false
         }
     }
 }

@@ -225,6 +225,65 @@ struct HistoryTests {
         #expect(try History.load(from: url).clips == history.clips)
     }
 
+    @Test func payloadCleanupSkipsRenameAndAppendButRunsAfterReplacementDeletionAndReopen() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("history.plist")
+        let bytes = Data(repeating: 7, count: 512 * 1024)
+        let image = Clip(kind: .image, text: "image", sourceName: "test", sourceBundle: "",
+                         items: [[Representation(type: "public.png", data: bytes)]], identity: bytes)
+        var history = History(clips: [image])
+        let database = HistoryDatabase(url: url)
+        try database.save(history)
+        let original = try #require(image.items.first?.first?.file)
+        let orphan = original.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+        try Data([1]).write(to: orphan)
+        try history.rename(id: image.id, title: "renamed")
+        try database.save(history)
+        try history.insert(clip("new"))
+        try database.save(history)
+        #expect(FileManager.default.fileExists(atPath: orphan.path))
+        try history.editImage(id: image.id, png: Data(repeating: 8, count: bytes.count))
+        try database.save(history)
+        let replacement = try #require(history.clips.last?.items.first?.first?.file)
+        #expect(!FileManager.default.fileExists(atPath: original.path))
+        #expect(!FileManager.default.fileExists(atPath: orphan.path))
+        #expect(FileManager.default.fileExists(atPath: replacement.path))
+        history.remove(id: image.id)
+        try database.save(history)
+        #expect(!FileManager.default.fileExists(atPath: replacement.path))
+        try Data([2]).write(to: orphan)
+        try HistoryDatabase(url: url).save(history)
+        #expect(!FileManager.default.fileExists(atPath: orphan.path))
+        #expect(try History.load(from: url).clips == history.clips)
+    }
+
+    @Test func failedAppendLeavesNoOrphanAfterNextSave() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("history.plist")
+        let database = HistoryDatabase(url: url)
+        let original = clip("existing")
+        var history = History(clips: [original])
+        try database.save(history)
+        var audit: OpaquePointer?
+        #expect(sqlite3_open(url.path, &audit) == SQLITE_OK)
+        defer { sqlite3_close(audit) }
+        #expect(sqlite3_exec(audit, "CREATE TRIGGER reject_payload BEFORE INSERT ON payloads BEGIN SELECT RAISE(ABORT, 'reject'); END", nil, nil, nil) == SQLITE_OK)
+        let bytes = Data(repeating: 9, count: 512 * 1024)
+        let image = Clip(kind: .image, text: "image", sourceName: "test", sourceBundle: "",
+                         items: [[Representation(type: "public.png", data: bytes)]], identity: bytes)
+        try history.insert(image)
+        #expect(throws: (any Error).self) { try database.save(history) }
+        let orphan = try #require(image.items.first?.first?.file)
+        #expect(FileManager.default.fileExists(atPath: orphan.path))
+        history.remove(id: image.id)
+        try history.rename(id: original.id, title: "retry")
+        try database.save(history)
+        #expect(!FileManager.default.fileExists(atPath: orphan.path))
+        #expect(try History.load(from: url).clips == history.clips)
+    }
+
     @Test func backgroundWriterPreservesOrderAndReportsDiskErrors() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
