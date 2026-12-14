@@ -18,7 +18,7 @@ import ClipboardCore
             do {
                 try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                for language in [AppLanguage.english, .chinese] { try await render(language) }
+                try await render(AppLanguage.initial(preferredLanguages: Locale.preferredLanguages))
                 print("Rendered isolated screenshots without activating or displaying a window.")
                 cleanup(); NSApp.terminate(nil)
             } catch {
@@ -33,7 +33,7 @@ import ClipboardCore
         try? FileManager.default.removeItem(at: temporary)
     }
     func text(_ value: String, app: String, bundle: String) -> Clip {
-        Clip(kind: .text, text: value, sourceName: app, sourceBundle: bundle,
+        Clip(kind: textClipKind(value), text: value, sourceName: app, sourceBundle: bundle,
              items: [[Representation(type: "public.utf8-plain-text", data: Data(value.utf8))]], identity: Data(value.utf8))
     }
     func color(_ value: String) -> Clip {
@@ -75,6 +75,42 @@ import ClipboardCore
     func shelf() -> some View {
         ShelfView(model: model, dismiss: {}, openSettings: {}, enableCapture: {}, paste: { _, _ in })
     }
+    func travelShots() async throws {
+        let travel = Pinboard(name: chinese ? "旅行" : "Travel", color: 2)
+        var history = History(boards: [Pinboard(name: chinese ? "灵感" : "Ideas", color: 1), travel,
+                                      Pinboard(name: chinese ? "常用回复" : "Replies", color: 3)])
+        let guide = text("https://example.com/kyoto?day=2&utm_source=mail", app: "Safari", bundle: "com.apple.Safari")
+        let meeting = text(chinese ? "集合地点\n\n上午 9:30\n京都站中央口，钟楼下见。" : "Meeting point\n\n9:30 AM\nUnder the clock at Kyoto Station, Central Exit.",
+                           app: chinese ? "邮件" : "Mail", bundle: "com.apple.mail")
+        let route = text(chinese ? "京都 · 第二天\n\n10:00  河边散步\n12:30  午餐\n14:00  逛旧书店" : "Kyoto · Day two\n\n10:00  Riverside walk\n12:30  Lunch\n14:00  Secondhand books",
+                         app: chinese ? "备忘录" : "Notes", bundle: "com.apple.Notes")
+        let cafe = text(chinese ? "鸭川边的咖啡馆\n\n营业至 18:00\n周二休息" : "Riverside café\n\nOpen until 6 PM\nClosed on Tuesdays",
+                        app: "Safari", bundle: "com.apple.Safari")
+        let date = DateComponents(year: 2026, month: 10, day: 17, hour: 9, minute: 12)
+        guard let start = Calendar(identifier: .gregorian).date(from: date) else { throw CocoaError(.formatting) }
+        for (index, sample) in [guide, meeting, guide, route, cafe].enumerated() {
+            var clip = sample
+            clip.copiedAt = start.addingTimeInterval(Double(index * 54))
+            try history.insert(clip)
+        }
+        for clip in [guide, meeting, route] { history.addToBoard(clipID: clip.id, boardID: travel.id) }
+        history.promote(id: guide.id, at: start.addingTimeInterval(300))
+        model.history = history
+        model.resetSelection()
+        model.showCopyContext(guide)
+        try await shot("nearby-copies", shelf(), width: 1312, height: 336)
+        guard model.copyContext?.occurrences == [0, 2], model.copyContext?.index == 2 else { throw CocoaError(.featureUnsupported) }
+        model.closeCopyContext()
+        history.linkApp("com.apple.Safari", to: travel.id)
+        model.history = history
+        model.prepareForApp(bundleID: "com.apple.Safari", name: "Safari")
+        guard model.selectedBoardID == travel.id else { throw CocoaError(.featureUnsupported) }
+        try await shot("linked-collection", shelf(), width: 800, height: 336)
+        model.prepareForApp(bundleID: nil, name: nil)
+        model.transformMenu = PasteTransformMenu(guide)
+        try await shot("transform", shelf(), width: 1056, height: 336)
+        model.transformMenu = nil
+    }
     func hasPendingImageAnalysis(in view: NSView) -> Bool {
         if let image = view as? LiveTextImageView {
             return !image.status.isHidden && image.status.stringValue == L("正在识别图片文字…")
@@ -111,14 +147,16 @@ import ClipboardCore
         AppLocalization.shared.language = language
         let defaults = UserDefaults(suiteName: domain)!
         let preferences = Preferences(defaults: defaults)
-        preferences.language = language; preferences.linkPreviews = false; preferences.retention = .forever
+        preferences.language = language; preferences.linkPreviews = false
         preferences.appearance = .light
         let storage = temporary.appendingPathComponent("\(language.rawValue)/history.plist")
         model = ClipboardModel(pasteboard: board, storageURL: storage, preferences: preferences, searchIndex: MemorySearchIndex())
+        await model.waitForHistory()
+        guard !model.locked else { throw CocoaError(.fileReadUnknown) }
         model.history = try fixture(); model.resetSelection()
         await model.waitForImageText()
         guard model.imageTextError == nil else { throw CocoaError(.featureUnsupported) }
-        try await shot("clipboard", shelf())
+        try await shot("clipboard", shelf(), width: 1300, height: 336)
         let originalHistory = model.history
         for value in ["#F8FAFC", "#0F172A", "#FACC15", "#EA4336"] { try model.history.insert(color(value)) }
         model.searchShown = true; model.filter = .color; await model.waitForSearch()
@@ -126,7 +164,7 @@ import ClipboardCore
         try await shot("color-preview", ClipPreview(clip: colorClip, model: model, close: {}), width: 660, height: 450)
         model.history = originalHistory; model.clearSearch(); model.searchShown = false; model.resetSelection()
         preferences.appearance = .dark
-        try await shot("clipboard-dark", shelf(), dark: true)
+        try await shot("clipboard-dark", shelf(), width: 1300, height: 336, dark: true)
         preferences.appearance = .light
         model.searchShown = true; model.query = "zhongwen"; await model.waitForSearch()
         try await shot("search-pinyin", shelf())
@@ -151,6 +189,9 @@ import ClipboardCore
         try await shot("settings", SettingsView(model: model, preferences: preferences, changeShortcut: { _, _ in }, recordingChanged: { _ in }, enableCapture: {}), width: 820, height: 650)
         let keyboardState = SettingsState(); keyboardState.page = .shortcuts
         try await shot("settings-shortcuts", SettingsView(model: model, preferences: preferences, changeShortcut: { _, _ in }, recordingChanged: { _ in }, enableCapture: {}, state: keyboardState), width: 820, height: 650)
+        model.finishStack()
+        preferences.retention = .forever // Keep the fixed dates in the trip example.
+        try await travelShots()
         guard await model.finishPendingStorage() else { throw CocoaError(.fileWriteUnknown) }
         model = nil
     }

@@ -1,179 +1,237 @@
 <div align="center">
 
+<img src="docs/images/app-icon.png" width="88" height="88" alt="">
+
 # ClipShelf
 
-**Keep what you copy. Find it when you need it.**
+**Clipboard history for Mac. Press ⇧⌘V to find text, links, images, and files. You can even search for words in screenshots.**
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md)
 
-A clipboard manager for Mac, with searchable history, collections, and a card-based interface.
+macOS 14 or later · Local history · No account or subscription
 
-**No account required. No subscription.**
+[**Download for Apple silicon**](https://github.com/zxdposter/ClipShelf/releases/download/v0.16.0/ClipShelf-0.16.0-macOS-arm64.dmg) · [**Download for Intel**](https://github.com/zxdposter/ClipShelf/releases/download/v0.16.0/ClipShelf-0.16.0-macOS-x86_64.dmg) · [0.16.0 release notes and ZIP files](https://github.com/zxdposter/ClipShelf/releases/tag/v0.16.0)
 
 </div>
 
-## Download
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/clipboard-dark-en.jpg">
+  <img src="docs/images/clipboard-en.jpg" alt="ClipShelf showing a note, a color swatch, a travel guide, an image, and a saved reply">
+</picture>
 
-[**Download for Apple silicon**](https://github.com/zxdposter/ClipShelf/releases/download/v0.16.0/ClipShelf-0.16.0-macOS-arm64.dmg) · [**Download for Intel**](https://github.com/zxdposter/ClipShelf/releases/download/v0.16.0/ClipShelf-0.16.0-macOS-x86_64.dmg) · [ZIP downloads and release notes](https://github.com/zxdposter/ClipShelf/releases/tag/v0.16.0)
+[Install](#install-and-update) · [Quick start](#quick-start) · [Transform and paste](#transform-and-paste) · [Nearby copies](#find-nearby-copies) · [Collections](#link-a-collection-to-an-app) · [Search](#search-and-preview) · [Shortcuts](#keyboard-shortcuts) · [Privacy and backups](#privacy-and-backups) · [Terminal commands](#terminal-commands)
 
-**0.16.0** requires **macOS 14 or later** and supports **Apple silicon and Intel** Macs with separate downloads. Homebrew automatically chooses the matching architecture. Open the DMG and drag ClipShelf into Applications. Intel cross-compilation and signature checks pass; Intel hardware testing is still pending.
+## Install and update
 
-This release has not been notarized by Apple. If macOS blocks opening it, review the download and allow it in **System Settings → Privacy & Security → Open Anyway**.
-
-### If macOS blocks opening ClipShelf
-
-After moving ClipShelf to Applications, try **System Settings → Privacy & Security → Open Anyway**. If macOS still reports that the app is damaged or cannot be opened, and you trust the download, open Terminal and run:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/ClipShelf.app
-```
-
-This removes the download quarantine attribute from ClipShelf and its contents. Open ClipShelf again afterward. If you installed it elsewhere, replace the path with its actual location. Only run this for a copy you trust; it does not notarize the app.
-
-### Install with Homebrew
+**Homebrew** selects the build for your Mac and installs both terminal commands, `fcp` and `cpx`.
 
 ```sh
 brew install --cask zxdposter/tap/clipshelf
 ```
 
-If Homebrew asks for explicit trust, run `brew trust --cask zxdposter/tap/clipshelf`, then repeat the installation command. If you already installed ClipShelf manually, quit it and move the existing app out of Applications before installing with Brew. Keep your clipboard history and settings in place.
+Already using Homebrew? Quit ClipShelf and run `brew upgrade --cask zxdposter/tap/clipshelf` to update.
 
+**For a manual install**, open the DMG for your Mac, drag ClipShelf to Applications, and launch it from there. If you downloaded a ZIP, extract it first. To switch to Homebrew later, quit ClipShelf and move the existing app out of Applications. Keep your history and settings in place.
 
-![ClipShelf clipboard history with sample notes, travel ideas, and artwork](docs/images/clipboard-en.jpg)
+<details>
+<summary>If Homebrew asks for trust or macOS blocks the app</summary>
 
-## Your clipboard, within reach
+- If Homebrew asks for explicit trust, review the [cask](https://github.com/zxdposter/homebrew-tap/blob/main/Casks/clipshelf.rb), run `brew trust --cask zxdposter/tap/clipshelf`, then retry the install.
+- ClipShelf uses a [project signing identity](signing/README.md) and has not been notarized by Apple. If macOS blocks the first launch, verify that you downloaded it from [GitHub Releases](https://github.com/zxdposter/ClipShelf/releases), then go to **System Settings → Privacy & Security → Open Anyway**.
+- If macOS still reports a damaged app, download it again and verify the file. Only use the following command on a copy you trust. It removes the download quarantine attribute from this app and does not add Apple notarization.
 
-Copy text, links, images, or files, then bring up ClipShelf to find them again. Browse clear, readable cards without leaving your current task behind.
+```sh
+xattr -dr com.apple.quarantine /Applications/ClipShelf.app
+```
 
-- **Color cards and previews** — standalone six-digit HEX values appear as solid-color cards with centered HEX labels. Press Space for a larger swatch with selectable `rgb(...)`, `hsl(...)`, and `hsb(...)` code that can be selected and copied with Command-C or the context menu. Text contrast adjusts to the color; copying preserves the original value.
-- **Clipboard history** — keep recent copies together instead of losing the previous one.
-- **No duplicate clutter** — copying the same content brings its existing card back to the front.
-- **Show Nearby Copies** — right-click a card to see what you copied before and after it across all history. Start at its latest copy, then use the top-right arrows to jump between copies of the same card. Browse with ← →, preview with Space, paste with Return, and press Esc to return to your search or collection. Repeats store only time and source, using the current card content. Pasting from the shelf adds no new entry. Each retained card keeps its latest copy while older repeats follow your retention period. Older versions only saved one timestamp per card.
-- **Search and filter** — find content, saved titles, or app names; search Chinese with full pinyin or initials (for example, `zhongwen` or `zw` for 中文), and narrow results by content type.
-- **Search text in images** — on-device Apple OCR recognizes Chinese and English in the background, including existing image history. Search recognized text in Chinese, full pinyin, or initials, with matching words highlighted in image cards and enlarged previews. Single image files are recognized as images, including previously misclassified history. Results are cached; recognition yields while typing, composing Chinese, or navigating cards.
-- **Filter by source app** — choose one or more apps from the filter menu or inline suggestions. Removable app tokens combine with keywords and content types; when they overflow, a count badge shows the full list on hover and individual removal on click. Use ↑↓ and Return to choose a suggestion; otherwise Return focuses results, a second Return pastes, and Tab / Shift-Tab selects the next / previous card.
-- **File locations** — files, folders, and image files with an original file URL show their full paths in previews, with a Show in Finder button. Long paths and multiple locations can be scrolled and selected for copying.
-- **Keep the formatting** — see formatted text, images, and file thumbnails right on the cards.
-- **Preview with Space** — take a closer look at text, images, or files before pasting. Select Chinese or English text directly inside an image preview and copy it with **⌘C** or the context menu; **⌘A** selects all recognized text. Link previews open the actual webpage in a scrollable, temporary WebKit session, with back/forward navigation and a manual option to open your browser. The page loads only when you open its preview; browser logins are not shared.
-- **Recognize the source** — app icons and colored card footers show where each item came from.
+</details>
 
-### Color cards and previews
+## Quick start
 
-Copy a standalone six-digit HEX color to see a full-color card. Filter by Color to browse saved swatches; press **Space** for a larger preview. Select the HEX value or the single-line `rgb(...)`, `hsl(...)`, and `hsb(...)` code and copy with **⌘C** or the context menu.
+1. Launch ClipShelf. Copy two different pieces of text with **⌘C**.
+2. Place the cursor where you want to paste and press **⇧⌘V**. The newest card is on the left. Press **→** to select the previous one.
+3. Press **Space** to preview it and **Space** again to return. Press **Return** or double-click the card to paste.
 
-![Color cards with light and dark swatches and the Color filter](docs/images/color-cards-en.jpg)
+**Prefer to press ⌘V yourself?** Choose **Settings → General → Paste Behavior → To the Clipboard**. For a single copy, press **⌘C** on a selected card.
 
-![Color preview with selectable HEX and single-line RGB, HSL, and HSB code](docs/images/color-preview-en.jpg)
+Direct and sequential paste need macOS Accessibility access. Use **Settings → General → Allow Direct Paste…** to open System Settings, then enable ClipShelf under Accessibility (called Device Control and Data Access on some systems). Browsing, searching, and copying work without this permission.
 
-### Chinese, full pinyin, or initials
+## Transform and paste
 
-Find Chinese content without switching input methods: `zhongwen` and `zw` both match 中文. The same matching works for recognized image text.
+Sharing a travel guide? Keep the page for day two and drop the email tracking parameter. Select the link, press **⌘K**, choose **Remove Tracking Parameters**, and press Return.
 
-![Searching Chinese clipboard content with full pinyin](docs/images/search-pinyin-en.jpg)
+| Step | Link |
+| --- | --- |
+| Original card | `https://example.com/kyoto?day=2&utm_source=mail` |
+| Pasted result | `https://example.com/kyoto?day=2` |
 
-![Searching Chinese clipboard content with pinyin initials](docs/images/search-initials-en.jpg)
+![The link transformation menu with Remove Tracking Parameters selected](docs/images/transform-en.jpg)
 
-### Find words inside images
+You can also right-click a card and choose **Transform and Paste…**. Type to filter actions, choose with **↑ ↓**, press **Return** to apply, or **Esc** to cancel. Your paste destination setting applies. The original card stays intact.
 
-OCR runs locally in the background for new and existing images. Search results highlight the matching words directly on the image; press **Space** to inspect the same highlights in a larger preview.
+| Card | Available actions |
+| --- | --- |
+| Text | Change case, trim whitespace, remove line breaks, sort or deduplicate lines, format or minify JSON, encode or decode URL text and Base64 |
+| Link | Remove `utm_*`, `fbclid`, `gclid`, and `msclkid` parameters, extract the domain, create a Markdown link, URL encode or decode |
+| Image | Extract text, convert to PNG or JPEG, compress as JPEG |
+| Files and folders | Get the full path, file name, or parent folder. These actions also work for images with a source path |
+| Color | Convert to RGB, HSL, or HEX |
 
-![On-device OCR search highlighting Chinese words in an image card](docs/images/image-search-en.jpg)
+## Find nearby copies
 
-![Enlarged image preview with the matching OCR text highlighted](docs/images/image-preview-en.jpg)
+Remember the guide but forgot where to meet? Right-click the guide and choose **Show Nearby Copies**. Even from a filtered search or collection, you can see what you copied around that time across your full history.
 
-### Combine source apps and search
+![The meeting point sits between two copies of the same Kyoto guide, followed by an itinerary and café hours](docs/images/nearby-copies-en.jpg)
 
-Select multiple source apps, then add keywords or a content-type filter. App tokens collapse into a compact count when they would take too much space; hover to see the full list, or click to remove sources individually.
+- The view starts at the card’s latest copy. Use **← →** to browse neighboring entries. The top-right arrows jump between copies of the original card.
+- Press **Space** to preview, **Return** to paste, or **Esc** to return to your search or collection.
 
-![Multiple source apps combined into a compact filter count](docs/images/source-filters-en.jpg)
+Identical copies share one card in the main history. Each repeat records its time and source app. All occurrences show the current card content. Pasting from the shelf adds no new occurrence. For duplicates merged by older versions, only the previously saved timestamp is available.
 
-## Save your favorites in collections
+## Link a collection to an app
 
-Create collections for ideas, travel plans, reusable replies, or anything worth keeping. Give each collection a name and color, then drag cards into it.
+Drag the guide, itinerary, and meeting point onto **＋ Collections** and name the collection “Travel”. Open ClipShelf from Safari with **⇧⌘V**, right-click the Travel tab, and choose **Link to Safari**. Next time you open the shelf from Safari, your trip details are ready.
 
-Open ClipShelf from an app, right-click a collection tab and choose **Link to** that app. The collection opens automatically next time. Multiple apps can share one collection, and each app can link to one collection. Right-click the tab with the link icon to unlink it. Other apps use your last manual selection.
+![The Travel tab is selected and marked with a link icon when the shelf opens from Safari](docs/images/linked-collection-en.jpg)
 
-Select several cards to organize them together. Drop cards onto **+ Collections** to create a collection as you go. Delete an unwanted card directly, and undo an accidental deletion with **⌘Z**.
+Each app can link to one collection. Multiple apps can share a collection. Right-click the tab with the link icon to unlink it. Other apps use your last manual selection.
 
-![Multiple selected cards saved in the Ideas collection](docs/images/collections-en.jpg)
+**Where you delete matters.** Deleting from a collection removes the card from that collection only. Deleting from **All History** also removes it from every collection. Press **⌘Z** to undo either action.
 
-## Paste with fewer steps
+<details>
+<summary>Select and organize several cards</summary>
 
-- **Quick Paste:** with the shelf open, press **⌘1–9** to paste a numbered card. Hold **⌘** alone to reveal the numbers; modifier combinations keep hints hidden, including while releasing the keys. The same rule applies if you choose another modifier. By default, numbering starts at the leftmost card that is more than half visible. Turn off **Number from Visible Cards** in Keyboard Shortcuts to number from the start of the list.
-- **Sequential Paste:** press **⇧⌘C** to start, then press it again to finish. Collect several items, then press **⌘V** in your destination app to paste them one at a time. Reverse the order or remove an item from the queue whenever needed.
-- **Collection removal:** Delete inside a collection only removes its membership there; history and other collections keep the card. Undo restores the membership. Delete from clipboard history still removes the card everywhere.
-- **Plain text:** paste without formatting when that is what you need.
-- **Transform and Paste** — select a card and press **⌘K** or use its context menu. Type to filter, use ↑↓ to choose, Return to apply, or Esc to cancel. Change case, sort or deduplicate lines, format JSON, encode or decode URL and Base64 text, strip tracking parameters, get file paths, convert colors or images, or extract image text. Your paste destination setting applies and the original stays in history.
-- **Multiple selections:** copy, paste, organize, or delete several cards together.
+**⌘-click** to add or remove individual cards, or **Shift-click** to select a range. Drag the selection onto an existing collection or onto **＋ Collections** to create a new one with those cards.
 
-Hold the configured modifier alone to reveal numbers and card times. Numbering can follow the visible cards instead of the start of the history.
+![An image and a note selected together in the Ideas collection](docs/images/collections-en.jpg)
 
-![Numbered visible cards and timestamps while holding Command](docs/images/quick-paste-en.jpg)
+</details>
 
-![Keyboard settings including numbering from visible cards and the configurable paste modifier](docs/images/settings-shortcuts-en.jpg)
+## Search and preview
 
-Build a queue, change its order, and paste each item into your destination app. Press the sequential shortcut again to finish.
+Start typing with the shelf open, or press **⌘F**. Search content, saved titles, source apps, and English or Chinese text inside images. To find `中文`, try `zhongwen` or `zw`.
 
-![Sequential clipboard queue containing sample text and a color](docs/images/sequential-paste-en.jpg)
+Press **Return** in the search field to move to the results. Select a card and press **Return** again to paste. If an app suggestion is highlighted, the first press accepts that filter.
 
-## Make it yours
+![On-device OCR highlights the matching Chinese words inside an image card](docs/images/image-search-en.jpg)
 
-Choose **English** or **中文**, set your own shortcuts, and decide how long to keep your history. Pick whether a card pastes into your current app or simply returns to the clipboard.
+Press **⌘R** to give a card a name you can search for later. Use **⌘E** to edit text, rotate an image, or remove its background.
 
-The interface combines a frosted-glass shelf, readable cards, and source-app colors. Open and dismiss it with a shortcut whenever you need it.
+<details>
+<summary>Narrow results by pinyin, source app, or card type</summary>
 
-![General settings showing language, appearance, and the card gradient background option](docs/images/settings-en.jpg)
+![Searching for 中文 with the full pinyin zhongwen](docs/images/search-pinyin-en.jpg)
 
-In **Settings → General**, turn on **Card Gradient Background** to tint regular cards by source app. It is off by default; color swatches always keep their actual color.
+![Searching for 中文 with the initials zw](docs/images/search-initials-en.jpg)
 
-## Dark mode
+Use **↑ ↓** to select a source suggestion or choose multiple apps from the filter menu. Combine them with keywords and a card type. When the app labels collapse into a count, hover to see the list or click to remove individual apps.
 
-Open **Settings → General → Appearance** and choose **Light**, **Dark**, or **System**.
-You can also click the appearance icon to the left of **…** on the shelf to cycle through **System → Light → Dark**.
+![Selected source apps collapsed into a count](docs/images/source-filters-en.jpg)
 
-- **Light:** bright panels and white cards.
-- **Dark:** dark cards, panels, and settings for a dimmer workspace, with source-app colors still visible.
-- **System:** follow your Mac’s current appearance, including automatic changes.
+</details>
 
-Changes take effect immediately and your choice is remembered after restarting. Formatted text stays readable in dark mode while keeping its fonts and styling.
+<details>
+<summary>Copy text from a picture, locate a file, or open a page</summary>
 
-![ClipShelf dark clipboard with sample content](docs/images/clipboard-dark-en.jpg)
+- **Images** are indexed on-device in the background, including pictures already in history. On Macs with Live Text, press Space and select text in the preview. Use **⌘C** to copy it or **⌘A** to select all recognized text. To extract all text from an image card, use **⌘K**.
+- **Files, folders, and image files** with an original path show it in the preview. Copy the path or click **Show in Finder**.
+- **Links** open with Space in a temporary web session with scrolling and back/forward navigation. This contacts the website without sharing your browser’s signed-in session.
+
+<img src="docs/images/image-preview-en.jpg" width="660" alt="Matching text highlighted in the enlarged image preview">
+
+</details>
+
+<details>
+<summary>Preview colors and copy color codes</summary>
+
+Copy a standalone six-digit HEX value such as `#3B82F6` to get a swatch. Filter by Color and press Space to enlarge it. Select and copy the HEX, RGB, HSL, or HSB code in the preview. Pasting the card directly preserves the original text.
+
+![Color filter showing a range of light and dark swatches](docs/images/color-cards-en.jpg)
+
+<img src="docs/images/color-preview-en.jpg" width="660" alt="Selectable HEX, RGB, HSL, and HSB codes">
+
+</details>
+
+## Work with multiple cards
+
+| Goal | How |
+| --- | --- |
+| Paste a particular card | Hold **⌘** alone to reveal numbers and timestamps, then press **⌘1–9** |
+| Combine text | Select several text cards and press **Return**. ClipShelf joins them in shelf order with a line break between cards |
+| Fill a form one field at a time | With the shelf closed, press **⇧⌘C** and copy each value. In the destination app, press **⌘V** once per field. Press **⇧⌘C** again to finish |
+| Queue existing cards | Select several cards and choose **… → Sequential Paste**. Reverse the queue or remove individual items as needed |
+
+<details>
+<summary>See quick paste numbers and the sequential paste queue</summary>
+
+Numbering starts with the leftmost card that is more than half visible. Turn off **Number from Visible Cards** in **Settings → Keyboard Shortcuts** to start at the first card in the list.
+
+![Numbers and timestamps on visible cards while holding Command](docs/images/quick-paste-en.jpg)
+
+<img src="docs/images/sequential-paste-en.jpg" width="360" alt="Sequential paste queue with reverse and remove controls">
+
+</details>
 
 ## Keyboard shortcuts
 
-| Action | Shortcut |
+| Default shortcut | Action |
 | --- | --- |
-| Show or hide ClipShelf | **⇧⌘V** |
-| Start / End Sequential Paste | **⇧⌘C** |
-| Search | **⌘F**, or start typing |
-| Select the next / previous card | **Tab / ⇧Tab**, or **→ / ←** |
-| Toggle a card in your selection | **⌘-click** |
-| Select a range | **⇧-click** |
-| Select all cards in the current view | **⌘A** |
-| Preview the selected card | **Space** |
-| Paste the selected card | **Return** or double-click |
-| Quick Paste | **⌘1–9** |
-| Transform and Paste | **⌘K** |
-| Copy without pasting | **⌘C** |
-| Undo a card deletion | **⌘Z** |
-| Create a collection | **⇧⌘N** |
-| Open settings | **⌘,** |
-| Close search or hide the shelf | **Esc** |
+| **⇧⌘V** / **⇧⌘C** | Toggle the shelf / start or stop sequential paste |
+| **⌘F** or start typing | Search |
+| **← →** or **⇧Tab / Tab** | Previous / next card |
+| **⌘-click** / **Shift-click** / **⌘A** | Toggle a card / select a range / select all in this view |
+| **Space** | Open or close a preview |
+| **Return** / **⇧Return** | Paste / paste as plain text |
+| **⌘K** / **⌘C** | Transform and paste / copy only |
+| **⌘1–9** | Quick paste |
+| **⌘E** / **⌘R** | Edit the content / rename the card |
+| **Delete** / **⌘Z** | Delete or remove from a collection / undo |
+| **⇧⌘N** / **⌘← ⌘→** | Create a collection / switch collections |
+| **⌘,** / **Esc** | Open settings / go back or hide the shelf |
 
-Activation shortcuts and paste modifiers can be customized in Settings. Text fields keep their usual editing shortcuts.
+<details>
+<summary>Customize shortcuts, appearance, and startup</summary>
 
-## Terminal commands: `fcp` and `cpx`
+In **Settings → Keyboard Shortcuts**, change the shortcuts for opening the shelf, sequential paste, and switching collections. You can also change the modifiers for quick paste and plain text.
 
-ClipShelf bundles two commands. Both work without launching the graphical app, leave the original files unchanged, and use English for help, success messages, and errors.
+<img src="docs/images/settings-shortcuts-en.jpg" width="720" alt="Keyboard shortcuts and paste modifiers">
 
-| Command | Clipboard contents | Example |
+Use **Settings → General** to choose English or Chinese, open at login, play sounds, or tint card backgrounds. The appearance button beside **…** cycles between System, Light, and Dark.
+
+<img src="docs/images/settings-en.jpg" width="720" alt="Language, appearance, paste behavior, and history retention settings">
+
+</details>
+
+## Privacy and backups
+
+- **Capture** — Choose **… → Pause Capture** to stop recording temporarily. Exclude apps in **Settings → Privacy**. ClipShelf skips content marked confidential or transient by default. Some apps omit these markers, so consider excluding password managers.
+- **Network and screen sharing** — History and image text recognition stay on your Mac. **Generate Link Previews** is off by default. Enabling it contacts websites and may affect one-time links. You can turn off **Show During Screen Sharing**. Results depend on macOS and the capture tool.
+- **Retention** — The default is one month. In **Settings → General**, choose one day, week, month, year, or forever. Cards in collections do not expire. Each retained card keeps its latest occurrence. Older repeats follow the retention period. There is no item count, per-item size, or total storage limit.
+- **AI tools** — MCP is off by default. Enable it in **Settings → Intelligence** to authorize read-only access to saved text and collections. Keep the connection configuration private. Its credential allows reconnection until revoked. See the [MCP guide](docs/MCP.md).
+
+**Before backing up or moving your history, quit ClipShelf and copy the entire directory.**
+
+```text
+~/Library/Application Support/ClipShelf/
+```
+
+`history.plist` is the database. Large originals live in `history.plist.data`, so copying just the database leaves them behind. When upgrading from a version before 0.14.0, allow extra disk space for migration. Older versions cannot read the upgraded database. Keep your pre-upgrade backup.
+
+## Terminal commands
+
+Homebrew installs both commands automatically. They work without the app running and leave the original files unchanged.
+
+| Command | Purpose | Example |
 | --- | --- | --- |
-| `fcp [--] FILE...` | File references; supports multiple files and folders | `fcp ./report.pdf ./assets` |
-| `cpx [--] FILE` | The entire text of one file, preserving line breaks | `cpx ./notes.txt` |
+| `fcp [--] FILE...` | Copy file or folder references, then press **⌘V** in Finder. Keep the originals accessible until you paste | `fcp "./Design notes.png" ./assets` |
+| `cpx [--] FILE` | Copy one text file in full, preserving line breaks, then press **⌘V** in an editor | `cpx "./Meeting notes.md"` |
 
-### Set up the commands
+`cpx` detects the text encoding automatically and accepts one file at a time. Use `fcp -- -filename.txt` or `cpx -- -filename.txt` for paths starting with a dash. Invalid paths and text read failures leave the clipboard untouched and return a nonzero exit status. Run `fcp --help` or `cpx --help` for usage.
 
-After installing this version in Applications, link both commands into a directory on your `PATH` (for example, `~/.local/bin`):
+<details>
+<summary>Set up the commands after a manual install</summary>
+
+Check that ClipShelf is in Applications and that the destination paths do not already contain commands with these names.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -181,60 +239,21 @@ ln -s /Applications/ClipShelf.app/Contents/MacOS/fcp "$HOME/.local/bin/fcp"
 ln -s /Applications/ClipShelf.app/Contents/MacOS/cpx "$HOME/.local/bin/cpx"
 ```
 
-If `~/.local/bin` is not on your `PATH`, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` and open a new Terminal window. If either command already exists, inspect it before replacing it. If the app is installed elsewhere, adjust the source paths above. Moving or removing the app breaks these links.
+If `~/.local/bin` is missing from `PATH`, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` and open a new terminal window. Update the links if you move the app.
 
-### Copy files with `fcp`
-
-```sh
-fcp ./report.pdf
-fcp "./design draft.png" ./assets
-fcp -- -filename.txt
-fcp --help
-```
-
-Paste into Finder with **⌘V**. `fcp` copies file references rather than file contents or path text. Keep the original files available until you paste. Success prints `Files copied to the clipboard.`
-
-### Copy file text with `cpx`
-
-```sh
-cpx ./notes.txt
-cpx "./meeting notes.md"
-cpx -- -filename.txt
-cpx --help
-```
-
-Paste into an editor or another text field with **⌘V**. `cpx` reads the full file without truncation and uses the system's text encoding detection, with no UTF-8-only check. It takes one file per invocation and rejects folders. Success prints `File text copied to the clipboard.`
-
-Both commands check and read their inputs before changing the clipboard. Invalid paths or a text read failure leave the clipboard unchanged and return a nonzero exit code. Use `--` before paths beginning with `-`.
-
-Both commands are included in version 0.13.0 and later. Homebrew installs their command links automatically. For a source build, replace `/Applications/ClipShelf.app` above with the path to your built app.
+</details>
 
 ## Build from source
 
-With the macOS Command Line Tools and the [release signing identity](signing/README.md) installed:
+Install the macOS Command Line Tools. From the repository root, run `swift build` to compile and `swift test --no-parallel` to run the tests serially. If the toolchain cannot find `TestingMacros`, see the `-plugin-path` example in the [validation notes](VALIDATION.md).
+
+Release packaging requires the [project signing identity](signing/README.md). The public certificate in this repository cannot sign a build on its own.
 
 ```sh
 ./build.sh dist
 lipo -archs dist/ClipShelf.app/Contents/MacOS/ClipShelf
 ```
 
-The script builds both `arm64` and `x86_64`, combines them into one Universal app, checks both architectures, and signs the result. Use `./build.sh dist arm64` or `./build.sh dist x86_64` for a single architecture. It can cross-compile the Intel slice on an Apple silicon Mac. Both architectures require macOS 14 or later. Intel hardware testing is still pending; image text selection checks system support at runtime.
+The default output is a signed Universal app at `dist/ClipShelf.app`. For a single architecture, use `./build.sh dist arm64` or `./build.sh dist x86_64`. Intel builds are cross-compiled and signature-checked. Testing on Intel hardware is still pending.
 
-## You choose what to keep
-
-- Keep your clipboard history on your Mac, without cloud sync.
-- History expires only by your chosen retention period, with no item count, individual size, or total size limit; cards in collections do not expire. Changes are saved incrementally in background SQLite transactions, and the original archive is backed up during migration.
-- Large clipboard originals live in `history.plist.data` and use read-only file mappings for on-demand access. Cards use background thumbnails with a 32 MiB cache cost limit; original PNG, TIFF, and other pasteboard formats are preserved. Existing SQLite history upgrades transactionally on first open and rolls back on failure; older app versions cannot read the upgraded database. Quit the app and copy the entire `~/Library/Application Support/ClipShelf` directory when backing up or moving history, rather than copying `history.plist` alone. The first upgrade needs additional disk space, and free pages in the original database are not automatically compacted.
-- Pause collection whenever you want.
-- Exclude apps you do not want to save content from.
-- Skip marked confidential or temporary content.
-- Choose whether ClipShelf appears during screen sharing.
-- Allow AI tools to use saved clips only after you approve access.
-
-Direct pasting needs your permission in macOS settings. You can also copy a card and paste it yourself with **⌘V**.
-
----
-
-*All screenshots show isolated sample content, never personal clipboard history.*
-
-Screenshot generation is reproducible and runs offscreen without activating windows or reading the system clipboard. See [the screenshot renderer](docs/screenshots/README.md).
+The [offscreen renderer](docs/screenshots/README.md) uses isolated sample data for every screenshot. It never captures the desktop or reads the system clipboard.
