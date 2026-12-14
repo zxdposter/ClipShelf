@@ -35,9 +35,6 @@ final class ClipboardModel: ObservableObject {
     private var searchRevision = 0
     private(set) var searchError: String?
 
-    private func searchDocuments() -> [SearchDocument] {
-        history.clips.map { SearchDocument($0, imageText: imageTexts[$0.fingerprint]) }
-    }
     private func scheduleSearch(indexChanged: Bool = false, preservingSelection: Bool = false) {
         guard !locked else { return }
         let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -47,15 +44,16 @@ final class ClipboardModel: ObservableObject {
         let revision = searchRevision
         searchTask?.cancel()
         if indexChanged {
-            let snapshot = searchDocuments()
+            let clips = history.clips, texts = imageTexts
             indexRevision += 1
             let target = indexRevision
             let previous = indexTask
             let index = searchIndex
             indexTask = Task(priority: .utility) { [weak self] in
                 _ = await previous?.value
+                guard self?.indexRevision == target else { return false }
                 let success: Bool
-                do { try await index.synchronize(snapshot); success = true }
+                do { try await index.synchronize(clips: clips, imageTexts: texts); success = true }
                 catch { success = false }
                 if let self, self.indexRevision == target { self.readyRevision = success ? target : nil }
                 return success
@@ -81,7 +79,6 @@ final class ClipboardModel: ObservableObject {
                     indexed = await self.indexTask?.value == true
                     try Task.checkCancellation()
                 }
-                let snapshot = self.searchDocuments()
                 let ids: Set<UUID>
                 var failure = indexed ? nil : "Spotlight index unavailable; background search used"
                 if indexed {
@@ -89,14 +86,10 @@ final class ClipboardModel: ObservableObject {
                     catch {
                         try Task.checkCancellation()
                         failure = "Spotlight query failed; background search used: \(error.localizedDescription)"
-                        let fallback = self.fallbackIndex
-                        try await fallback.synchronize(snapshot)
-                        ids = try await fallback.search(value)
+                        ids = try await self.searchFallback(value)
                     }
                 } else {
-                    let fallback = self.fallbackIndex
-                    try await fallback.synchronize(snapshot)
-                    ids = try await fallback.search(value)
+                    ids = try await self.searchFallback(value)
                 }
                 guard !Task.isCancelled, self.searchRevision == revision else { return }
                 self.searchError = failure
@@ -123,6 +116,11 @@ final class ClipboardModel: ObservableObject {
                 if self.searchPending { self.searchPending = false }
             }
         }
+    }
+    private func searchFallback(_ value: String) async throws -> Set<UUID> {
+        try await fallbackIndex.synchronize(clips: history.clips, imageTexts: imageTexts)
+        try Task.checkCancellation()
+        return try await fallbackIndex.search(value)
     }
     func waitForSearch() async {
         while let task = searchTask {

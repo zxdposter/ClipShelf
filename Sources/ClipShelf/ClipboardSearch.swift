@@ -57,7 +57,7 @@ struct SearchDocument: Equatable, Codable, Sendable {
 }
 
 protocol ClipboardSearchIndex: Actor {
-    func synchronize(_ documents: [SearchDocument]) async throws
+    func synchronize(clips: [Clip], imageTexts: [String: RecognizedImageText]) async throws
     func search(_ query: String) async throws -> Set<UUID>
 }
 
@@ -78,14 +78,20 @@ actor MemorySearchIndex: ClipboardSearchIndex {
         }
     }
     private var documents: [UUID: IndexedDocument] = [:]
-    func synchronize(_ snapshot: [SearchDocument]) throws {
-        var next: [UUID: IndexedDocument] = [:]
-        for document in snapshot {
+    func synchronize(clips: [Clip], imageTexts: [String: RecognizedImageText] = [:]) throws {
+        for clip in clips {
             try Task.checkCancellation()
-            if let cached = documents[document.id], cached.document == document { next[document.id] = cached }
-            else { next[document.id] = IndexedDocument(document) }
+            let recognized = clip.kind == .image ? imageTexts[clip.fingerprint] : nil
+            if let cached = documents[clip.id]?.document,
+               cached.text == clip.text, cached.title == (clip.title ?? ""), cached.source == clip.sourceName,
+               cached.imageText == (recognized?.text ?? ""), cached.imageTerms == (recognized?.terms ?? []) { continue }
+            documents[clip.id] = IndexedDocument(SearchDocument(clip, imageText: recognized))
         }
-        documents = next
+        // All current IDs are present now. Only deletions need a second pass.
+        if documents.count > clips.count {
+            let current = Set(clips.map(\.id))
+            for id in documents.keys.filter({ !current.contains($0) }) { documents.removeValue(forKey: id) }
+        }
     }
     func search(_ query: String) throws -> Set<UUID> {
         let terms = foldedSearchText(query).split(whereSeparator: \.isWhitespace).map(String.init)
@@ -132,7 +138,10 @@ actor SpotlightSearchIndex: ClipboardSearchIndex {
         }
         return chunks
     }
-    func synchronize(_ snapshot: [SearchDocument]) async throws {
+    func synchronize(clips: [Clip], imageTexts: [String: RecognizedImageText]) async throws {
+        try await synchronize(clips.map { SearchDocument($0, imageText: imageTexts[$0.fingerprint]) })
+    }
+    private func synchronize(_ snapshot: [SearchDocument]) async throws {
         latest = snapshot
         let previous = writes
         let task = Task {

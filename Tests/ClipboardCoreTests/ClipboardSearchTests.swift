@@ -40,7 +40,7 @@ struct ClipboardSearchTests {
         let reloaded = try await ImageTextService(cacheURL: directory.appendingPathComponent("ocr.sqlite"), recognize: { _ in throw CocoaError(.featureUnsupported) }).text(for: clip)
         #expect(reloaded == recognized)
         let index = MemorySearchIndex()
-        try await index.synchronize([SearchDocument(clip, imageText: recognized)])
+        try await index.synchronize(clips: [clip], imageTexts: [clip.fingerprint: recognized])
         for query in ["中文", "zhongwen", "zw", "中文 invoice", "zhong wen"] {
             #expect(try await index.search(query) == [clip.id], "query: \(query)")
         }
@@ -264,11 +264,31 @@ struct ClipboardSearchTests {
     @Test func backgroundSearchPreservesTermsSourceTitleAndUpdates() async throws {
         let index = MemorySearchIndex()
         let long = clip(String(repeating: "长文本", count: 30000) + " 尾部needle", title: "特别标题")
-        try await index.synchronize([SearchDocument(long)])
+        try await index.synchronize(clips: [long])
         #expect(try await index.search("尾部needle 特别 来源") == [long.id])
         #expect(try await index.search("不存在").isEmpty)
-        try await index.synchronize([])
+        try await index.synchronize(clips: [])
         #expect(try await index.search("needle").isEmpty)
+    }
+    @Test func incrementalIndexHandlesReorderEditsAndSameSizeReplacement() async throws {
+        let index = MemorySearchIndex()
+        let first = clip("one"), second = clip("two"), picture = image(1)
+        var history = History(clips: [first, second])
+        try await index.synchronize(clips: history.clips)
+        try history.insert(second)
+        try history.rename(id: second.id, title: "updated")
+        try await index.synchronize(clips: history.clips)
+        #expect(try await index.search("updated two") == [second.id])
+        history.remove(id: first.id)
+        try history.insert(picture)
+        try history.editText(id: second.id, text: "edited")
+        try await index.synchronize(clips: history.clips, imageTexts: [picture.fingerprint: RecognizedImageText("receipt")])
+        #expect(try await index.search("one").isEmpty)
+        #expect(try await index.search("two").isEmpty)
+        #expect(try await index.search("updated edited") == [second.id])
+        #expect(try await index.search("receipt") == [picture.id])
+        try await index.synchronize(clips: history.clips)
+        #expect(try await index.search("receipt").isEmpty)
     }
     @Test @MainActor func defaultSearchFindsLiteralTextLinksAndLongContent() async {
         let plain = clip("claude-mem")
@@ -358,7 +378,7 @@ struct ClipboardSearchTests {
     @Test func normalizedSearchPreservesAccentsWidthAndLiteralPunctuation() async throws {
         let item = clip("Café ＡＢＣ ﬁle Straße /tmp/a_b.swift?value=*")
         let index = MemorySearchIndex()
-        try await index.synchronize([SearchDocument(item)])
+        try await index.synchronize(clips: [item])
         for query in ["cafe", "abc", "file", "STRASSE", "/tmp/a_b.swift?value=*"] {
             #expect(try await index.search(query) == [item.id], "query: \(query)")
         }
@@ -518,7 +538,7 @@ private final class ImageRecognitionProbe: @unchecked Sendable {
 }
 
 private actor FailingIndex: ClipboardSearchIndex {
-    func synchronize(_ documents: [SearchDocument]) throws { throw CocoaError(.fileReadUnknown) }
+    func synchronize(clips: [Clip], imageTexts: [String: RecognizedImageText]) throws { throw CocoaError(.fileReadUnknown) }
     func search(_ query: String) throws -> Set<UUID> { throw CocoaError(.fileReadUnknown) }
 }
 private actor DelayedIndex: ClipboardSearchIndex {
@@ -527,7 +547,7 @@ private actor DelayedIndex: ClipboardSearchIndex {
     private(set) var queries: [String] = []
     private var continuation: CheckedContinuation<Set<UUID>, Never>?
     init(old: UUID, new: UUID) { self.old = old; self.new = new }
-    func synchronize(_ documents: [SearchDocument]) {}
+    func synchronize(clips: [Clip], imageTexts: [String: RecognizedImageText]) {}
     func search(_ query: String) async -> Set<UUID> {
         queries.append(query)
         if query == "old" { return await withCheckedContinuation { continuation = $0 } }
@@ -540,7 +560,7 @@ private actor DelayedIndex: ClipboardSearchIndex {
 private actor BuildingIndex: ClipboardSearchIndex {
     private var released = false
     private var continuations: [CheckedContinuation<Void, Never>] = []
-    func synchronize(_ documents: [SearchDocument]) async {
+    func synchronize(clips: [Clip], imageTexts: [String: RecognizedImageText]) async {
         if !released { await withCheckedContinuation { continuations.append($0) } }
     }
     func search(_ query: String) -> Set<UUID> { [] }
