@@ -9,7 +9,15 @@ final class SearchInput: ObservableObject {
 
 @MainActor
 final class ClipboardModel: ObservableObject {
-    @Published var history = History() { didSet { refreshSourceApps(); scheduleSearch(indexChanged: true); scheduleImageTextRecognition() } }
+    @Published var history = History() {
+        didSet {
+            clipPositions = nil
+            visibleCache = nil
+            refreshSourceApps()
+            scheduleSearch(indexChanged: true)
+            scheduleImageTextRecognition()
+        }
+    }
     let searchInput = SearchInput()
     var query: String {
         get { searchInput.text }
@@ -21,9 +29,9 @@ final class ClipboardModel: ObservableObject {
             scheduleSearch()
         }
     }
-    @Published private(set) var searchMatches = Set<UUID>()
+    @Published private(set) var searchMatches = Set<UUID>() { didSet { visibleCache = nil } }
     @Published private(set) var searchPending = false
-    @Published private(set) var hasSearchResults = false
+    @Published private(set) var hasSearchResults = false { didSet { visibleCache = nil } }
     @Published private(set) var imageSearchHighlights: [UUID: [CGRect]] = [:]
     private let searchIndex: any ClipboardSearchIndex
     private let fallbackIndex = MemorySearchIndex()
@@ -105,10 +113,10 @@ final class ClipboardModel: ObservableObject {
                 if self.searchMatches != ids { self.searchMatches = ids }
                 if self.searchPending { self.searchPending = false }
                 if preservingSelection {
-                    let visible = Set(self.visible.map(\.id))
+                    let visible = Set(self.visibleIDs)
                     if !self.selection.ids.isSubset(of: visible) || (self.selectedID == nil && !visible.isEmpty) {
                         var next = self.selection
-                        next.reset(in: self.visible.map(\.id))
+                        next.reset(in: self.visibleIDs)
                         if next != self.selection { self.selection = next }
                     }
                 } else { self.resetSelection() }
@@ -243,6 +251,7 @@ final class ClipboardModel: ObservableObject {
     @Published var selectedSourceIDs = Set<String>() {
         didSet {
             if selectedSourceIDs != oldValue {
+                visibleCache = nil
                 if sourceSuggestionIndex != nil { sourceSuggestionIndex = nil }
                 refreshSourceApps(); resetSelection()
             }
@@ -311,8 +320,8 @@ final class ClipboardModel: ObservableObject {
         resetSelection()
         selectionScrollID = selectedID
     }
-    @Published var filter: ClipKind? { didSet { if filter != oldValue { resetSelection() } } }
-    @Published var selectedBoardID: UUID?
+    @Published var filter: ClipKind? { didSet { if filter != oldValue { visibleCache = nil; resetSelection() } } }
+    @Published var selectedBoardID: UUID? { didSet { if selectedBoardID != oldValue { visibleCache = nil } } }
     @Published var dropTargetBoardID: UUID?
     @Published var searchShown = false
     @Published var presentationID = UUID()
@@ -411,20 +420,20 @@ final class ClipboardModel: ObservableObject {
         if selectionScrollID != nil { selectionScrollID = nil }
         closePreview()
         var next = selection
-        next.reset(in: visible.map(\.id))
+        next.reset(in: visibleIDs)
         if selection != next { selection = next }
     }
     func selectClip(_ clip: Clip, modifiers: NSEvent.ModifierFlags = []) {
         noteImageTextInteraction()
         var next = selection
-        next.select(clip.id, in: visible.map(\.id), command: modifiers.contains(.command), shift: modifiers.contains(.shift))
+        next.select(clip.id, in: visibleIDs, command: modifiers.contains(.command), shift: modifiers.contains(.shift))
         if next != selection { selection = next }
         if selectionScrollID != nil { selectionScrollID = nil }
     }
     func moveSelection(_ direction: Int, extending: Bool = false) {
         noteImageTextInteraction()
         var next = selection
-        next.move(direction, in: visible.map(\.id), extending: extending)
+        next.move(direction, in: visibleIDs, extending: extending)
         guard next != selection else { return }
         selection = next
         selectionScrollID = next.focusedID
@@ -522,20 +531,35 @@ final class ClipboardModel: ObservableObject {
     @Published var stackPasteAvailable = false
     @Published var stackMode = false
     @Published var stackIDs: [UUID] = []
-    var stackClips: [Clip] { stackIDs.compactMap { id in history.clips.first { $0.id == id } } }
+    private var clipPositions: [UUID: Int]?
+    private func clips(inOrder ids: [UUID]) -> [Clip] {
+        guard !ids.isEmpty else { return [] }
+        let clips = history.clips
+        let positions = clipPositions ?? Dictionary(uniqueKeysWithValues: clips.enumerated().lazy.map { ($0.element.id, $0.offset) })
+        clipPositions = positions
+        return ids.compactMap { id in positions[id].map { clips[$0] } }
+    }
+    var stackClips: [Clip] { clips(inOrder: stackIDs) }
 
-    var visible: [Clip] {
-        let clips: [Clip]
+    private var visibleCache: (clips: [Clip], ids: [UUID])?
+    var visible: [Clip] { visibleCards.clips }
+    var visibleIDs: [UUID] { visibleCards.ids }
+    private var visibleCards: (clips: [Clip], ids: [UUID]) {
+        if let visibleCache { return visibleCache }
+        var cards = history.clips
         if let board = history.boards.first(where: { $0.id == selectedBoardID }) {
-            let byID = Dictionary(uniqueKeysWithValues: history.clips.map { ($0.id, $0) })
-            clips = board.clipIDs.compactMap { byID[$0] }
-        } else { clips = history.clips }
-        let searching = hasSearchResults && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return clips.filter {
-            (filter == nil || $0.kind == filter) &&
-            (selectedSourceIDs.isEmpty || selectedSourceIDs.contains(SourceApplication.id(for: $0))) &&
-            (!searching || searchMatches.contains($0.id))
+            cards = clips(inOrder: board.clipIDs)
         }
+        if filter != nil || !selectedSourceIDs.isEmpty || hasSearchResults {
+            cards = cards.filter {
+                (filter == nil || $0.kind == filter) &&
+                (selectedSourceIDs.isEmpty || selectedSourceIDs.contains(SourceApplication.id(for: $0))) &&
+                (!hasSearchResults || searchMatches.contains($0.id))
+            }
+        }
+        let result = (cards, cards.map(\.id))
+        visibleCache = result
+        return result
     }
     func clearSearch() {
         if !selectedSourceIDs.isEmpty { selectedSourceIDs = [] }

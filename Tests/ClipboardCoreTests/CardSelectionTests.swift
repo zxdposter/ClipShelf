@@ -50,6 +50,37 @@ struct CardSelectionTests {
         selection.select(UUID(), in: ids)
         #expect(selection.ids.isEmpty)
     }
+    @Test @MainActor func visibleCardsAndStackFollowFilteringReorderingAndEdits() async throws {
+        let model = ClipboardModel(demo: true, preferences: isolatedPreferences())
+        let first = Clip(kind: .text, text: "alpha", sourceName: "A", sourceBundle: "one", items: [], identity: Data([1]))
+        let second = Clip(kind: .link, text: "https://beta", sourceName: "B", sourceBundle: "two", items: [], identity: Data([2]))
+        model.history = History(clips: [first, second])
+        model.stackIDs = [second.id, first.id]
+        let board = try #require(model.history.boards.first)
+        model.add(first, to: board); model.add(second, to: board)
+        #expect(model.visibleIDs == [first.id, second.id])
+        model.selectBoard(board.id)
+        #expect(model.visibleIDs == [second.id, first.id])
+        model.filter = .text
+        #expect(model.selectedID == first.id)
+        model.selectedSourceIDs = ["bundle:two"]
+        #expect(model.visible.isEmpty)
+        model.filter = nil
+        #expect(model.visibleIDs == [second.id])
+        model.clearSearch()
+        model.query = "absent"; await model.waitForSearch()
+        #expect(model.visibleIDs.isEmpty)
+        model.clearSearch()
+        #expect(model.visibleIDs == [second.id, first.id])
+        try model.history.insert(second)
+        try model.history.rename(id: first.id, title: "updated")
+        #expect(model.stackClips.map(\.id) == [second.id, first.id])
+        #expect(model.visible.last?.title == "updated")
+        model.history.remove(id: second.id)
+        #expect(model.stackClips.map(\.id) == [first.id])
+        #expect(model.visibleIDs == [first.id])
+    }
+
     @Test @MainActor func multipleSelectionCopiesInDisplayOrderAndCanBeGroupedTogether() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

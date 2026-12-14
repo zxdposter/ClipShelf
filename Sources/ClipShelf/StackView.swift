@@ -8,9 +8,10 @@ struct StackView: View {
     let finish: () -> Void
 
     var body: some View {
+        let clips = model.stackClips
         VStack(spacing: 12) {
             HStack {
-                Text(L("顺序粘贴 · %@ 项", model.stackClips.count)).font(.headline)
+                Text(L("顺序粘贴 · %@ 项", clips.count)).font(.headline)
                 Spacer()
                 Button { model.stackIDs.reverse() } label: {
                     Image(systemName: "arrow.up.arrow.down")
@@ -22,7 +23,7 @@ struct StackView: View {
             if !model.stackPasteAvailable {
                 Button(L("前往设置允许辅助功能，以使用 ⌘V"), action: openSettings).font(.caption)
             }
-            if model.stackClips.isEmpty {
+            if clips.isEmpty {
                 Spacer()
                 Image(systemName: "square.stack").font(.system(size: 32)).foregroundStyle(.secondary)
                 Text(L("复制文字、图片或文件以加入队列")).font(.caption).foregroundStyle(.secondary)
@@ -30,7 +31,7 @@ struct StackView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 8) {
-                        ForEach(Array(model.stackClips.enumerated()), id: \.element.id) { index, clip in
+                        ForEach(Array(clips.enumerated()), id: \.element.id) { index, clip in
                             HStack(alignment: .top, spacing: 10) {
                                 Text("\(index + 1)").monospacedDigit().foregroundStyle(.secondary)
                                 VStack(alignment: .leading, spacing: 4) {

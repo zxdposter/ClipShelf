@@ -159,7 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if let next = self.model.preferences.binding(for: .nextBoard), next.matches(event) { self.model.advanceBoard(1); return nil }
             if let previous = self.model.preferences.binding(for: .previousBoard), previous.matches(event) { self.model.advanceBoard(-1); return nil }
             if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "a" {
-                self.model.selection.selectAll(in: self.model.visible.map(\.id)); return nil
+                self.model.selection.selectAll(in: self.model.visibleIDs); return nil
             }
             if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "c" {
                 self.model.copy(self.model.selectedClips); return nil
