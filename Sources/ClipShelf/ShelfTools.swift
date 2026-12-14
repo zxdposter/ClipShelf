@@ -5,7 +5,25 @@ import ClipboardCore
 private typealias ToolState<Value> = SwiftUI.State<Value>
 
 enum ShelfTool {
-    case smart(Pinboard?)
+    case smart(Pinboard?), template(String)
+}
+
+struct PasteTemplate {
+    let source: String
+    private static let token = #/\{\{([^{}\r\n]+)\}\}/#
+    static let builtins = ["date", "time", "uuid", "clipboard"]
+    var keys: [String] {
+        var seen = Set<String>()
+        return source.matches(of: Self.token).compactMap {
+            let key = String($0.1).trimmingCharacters(in: .whitespaces)
+            return !key.isEmpty && seen.insert(key).inserted ? key : nil
+        }
+    }
+    func render(_ values: [String: String]) -> String {
+        source.replacing(Self.token) { match in
+            values[String(match.1).trimmingCharacters(in: .whitespaces)] ?? String(match.0)
+        }
+    }
 }
 
 enum ShelfAccessory {
@@ -51,6 +69,7 @@ struct ShelfToolPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             switch tool {
             case .smart(let board): RuleEditor(model: model, board: board)
+            case .template(let text): TemplateEditor(model: model, source: text)
             }
         }
         .padding(16).frame(maxWidth: 760, maxHeight: 276)
@@ -97,5 +116,74 @@ private struct RuleEditor: View {
             Button(L("保存")) { model.saveRule(board, name: title, rule: rule) }
                 .buttonStyle(.borderedProminent).disabled(title.isEmpty || title.count > 80 || !rule.valid)
         }
+    }
+}
+
+private struct TextResult: View {
+    let model: ClipboardModel
+    let text: String
+    let save: String
+    var body: some View {
+        HStack {
+            Button(L("取消")) { model.tool = nil }
+            Spacer()
+            Button(L("保存为卡片")) { model.outputText(save, save: true) }.disabled(save.isEmpty || model.locked)
+            Button(L("复制结果")) { model.outputText(text) }.disabled(text.isEmpty)
+            Button(L("粘贴")) { model.outputText(text, paste: true) }.buttonStyle(.borderedProminent).disabled(text.isEmpty)
+        }
+    }
+}
+
+private struct PreviewText: View {
+    let text: String
+    var body: some View {
+        ScrollView {
+            Text(verbatim: text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(8)
+        }.background(.background, in: RoundedRectangle(cornerRadius: 6)).accessibilityLabel(L("预览"))
+    }
+}
+
+private struct TemplateEditor: View {
+    let model: ClipboardModel
+    @ToolState var source: String
+    @ToolState private var values = ["date": Date().formatted(date: .numeric, time: .omitted),
+                                 "time": Date().formatted(date: .omitted, time: .shortened),
+                                 "uuid": UUID().uuidString]
+    @ToolState private var unavailable = false
+
+    var body: some View {
+        let template = PasteTemplate(source: source)
+        let keys = template.keys
+        let fields = keys.filter { !PasteTemplate.builtins.contains($0) }
+        let result = template.render(values)
+        HStack {
+            Text(L("粘贴模板")).font(.headline)
+            ForEach(PasteTemplate.builtins, id: \.self) { key in
+                Button("{{" + key + "}}") { source += "{{" + key + "}}" }
+            }
+            Text(L("用 {{字段名}} 添加输入框")).font(.caption)
+        }
+        HStack {
+            TextEditor(text: $source).accessibilityLabel(L("粘贴模板"))
+            if !fields.isEmpty || keys.contains("clipboard") {
+                ScrollView {
+                    VStack(alignment: .leading) {
+                        if keys.contains("clipboard") {
+                            Button(L("填入剪贴板文字")) {
+                                values["clipboard"] = model.templateClipboard()
+                                unavailable = values["clipboard"] == nil
+                            }
+                            if unavailable { Text(L("没有可用的剪贴板文字")).font(.caption) }
+                        }
+                        ForEach(fields, id: \.self) { key in
+                            TextField(key, text: Binding(get: { values[key] ?? "" }, set: { values[key] = $0 }))
+                        }
+                    }
+                }.frame(width: 175)
+            }
+            PreviewText(text: result)
+        }
+        Text(L("保存保留占位符，复制或粘贴使用预览结果。")).font(.caption).foregroundStyle(.secondary)
+        TextResult(model: model, text: keys.contains(where: { values[$0]?.isEmpty != false }) ? "" : result, save: source)
     }
 }

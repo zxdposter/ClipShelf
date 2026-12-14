@@ -56,6 +56,20 @@ xattr -dr com.apple.quarantine /Applications/ClipShelf.app
 
 Direct and sequential paste need macOS Accessibility access. Use **Settings → General → Allow Direct Paste…** to open System Settings, then enable ClipShelf under Accessibility (called Device Control and Data Access on some systems). Browsing, searching, and copying work without this permission.
 
+## Paste templates (development build)
+
+Choose **… → New Paste Template…** or right-click a text or link card and choose **Paste Template…**. Try this example.
+
+```text
+{{date}} {{time}} · {{Project}}
+Progress: {{Update}}
+Link: {{clipboard}}
+```
+
+The editor generates the date, time, and `{{uuid}}` when it opens. Fill in each named field once. For `{{clipboard}}`, click **Fill from Clipboard** and check the preview before copying or pasting. The editor skips concealed and transient items and ClipShelf credentials.
+
+**Save as Card** keeps the placeholders. Saving in a regular collection also pins the template. Right-click the saved card and choose **Paste Template…** to fill it in again. Pressing Return on the card still pastes the original text.
+
 ## Transform and paste
 
 Sharing a travel guide? Keep the page for day two and drop the email tracking parameter. Select the link, press **⌘K**, choose **Remove Tracking Parameters**, and press Return.

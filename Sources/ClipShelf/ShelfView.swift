@@ -137,6 +137,7 @@ struct ShelfView: View {
                     Divider()
                     Button(L("创建收藏集…")) { model.beginBoardEdit() }
                     Button(L("新建智能收藏集…")) { model.tool = .smart(nil) }.disabled(model.history.boards.count >= 100)
+                    Button(L("新建粘贴模板…")) { model.tool = .template("") }
                     Button(L("退出 ClipShelf")) { NSApp.terminate(nil) }
                 } label: { Image(systemName: "ellipsis").font(.system(size: 16)).frame(width: 28, height: 28) }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel(L("更多")).id(localization.language)
@@ -557,6 +558,10 @@ private struct ClipCard: View {
                 Button(L("粘贴到 %@", model.pasteTargetName), action: copy).keyboardShortcut(.return, modifiers: [])
                 Button(L("以纯文本粘贴"), action: pastePlain).keyboardShortcut(.return, modifiers: .shift)
                 Button(L("转换后粘贴…")) { model.transformMenu = PasteTransformMenu(clip) }.keyboardShortcut("k")
+                let targets = model.targets(for: clip)
+                if targets.count == 1 && [.text, .link].contains(clip.kind) {
+                    Button(L("粘贴模板…")) { model.tool = .template(clip.text) }
+                }
                 Button(L("复制")) { model.copy(model.targets(for: clip)) }.keyboardShortcut("c")
                 Divider()
                 if [.text, .link, .color].contains(clip.kind) { Button(L("编辑")) { model.beginTextEdit(clip) }.keyboardShortcut("e") }

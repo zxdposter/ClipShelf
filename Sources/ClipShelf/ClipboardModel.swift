@@ -370,6 +370,37 @@ final class ClipboardModel: ObservableObject {
         commit { id = try $0.saveSmartBoard(id: board?.id, name: name, rule: rule) }
         if let id { tool = nil; clearSearch(); selectBoard(id) }
     }
+
+    func templateClipboard() -> String? {
+        guard !demo, let items = pasteboard.pasteboardItems,
+              !items.contains(where: { item in item.types.contains { ignoredTypes.contains($0.rawValue) || $0.rawValue == "local.clipshelf.credential" } }) else { return nil }
+        return pasteboard.string(forType: .string)
+    }
+
+    func outputText(_ text: String, save: Bool = false, paste: Bool = false) {
+        guard !text.isEmpty else { return }
+        if save {
+            guard !locked else { return }
+            let data = Data(text.utf8)
+            let clip = Clip(kind: textClipKind(text), text: text, sourceName: "ClipShelf", sourceBundle: Bundle.main.bundleIdentifier ?? "",
+                            items: [[Representation(type: NSPasteboard.PasteboardType.string.rawValue, data: data)]], identity: data)
+            let boardID = smartBoardSelected ? nil : selectedBoardID
+            commit { history in
+                let id: UUID
+                if let prior = history.clips.first(where: { $0.fingerprint == clip.fingerprint }) {
+                    id = prior.id
+                } else { try history.insert(clip); id = clip.id }
+                if let boardID { history.addToBoard(clipID: id, boardID: boardID) }
+            }
+            if boardID == nil { selectBoard(nil) }
+            clearSearch(); resetSelection()
+        } else if !demo {
+            let item = NSPasteboardItem()
+            guard item.setString(text, forType: .string), write([item], copiedID: nil) else { return }
+        }
+        tool = nil
+        if paste { onTransformedCopy?() }
+    }
     var onTransformedCopy: (() -> Void)?
 
     @discardableResult
