@@ -39,12 +39,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var stackTap: CFMachPort?
     private var stackTapSource: CFRunLoopSource?
     private var outsideMonitor: Any?
+    private var shelfClickMonitor: Any?
     private var keyMonitor: Any?
     private var modifierMonitor: Any?
     private var globalModifierMonitor: Any?
     private var statusItem: NSStatusItem!
     private var hotKeys: [ShortcutAction: EventHotKeyRef] = [:]
     private var privacyObserver: AnyCancellable?
+    private var toolObserver: AnyCancellable?
+    private var toolPanel: ShelfPanel?
     private var appearanceObserver: AnyCancellable?
     private var languageObserver: AnyCancellable?
     private var previousApplication: NSRunningApplication?
@@ -77,6 +80,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.hideWindow() }
         }
+        shelfClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            if let self, self.toolPanel != nil, event.window === self.window {
+                if self.model.copyContext != nil { self.model.closeCopyContext() }
+                if self.model.transformMenu != nil { self.model.transformMenu = nil }
+            }
+            return event
+        }
         modifierMonitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyUp]) { [weak self] event in
             if let self, self.window.isVisible {
                 self.model.updateQuickPasteModifier(event.type == .keyUp ? NSEvent.modifierFlags : event.modifierFlags)
@@ -89,20 +99,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, self.window.isVisible, (self.window.isKeyWindow || self.model.previewID != nil) else { return event }
+            guard let self, self.window.isVisible, (self.window.isKeyWindow || self.toolPanel?.isKeyWindow == true || self.model.previewID != nil) else { return event }
             self.model.updateQuickPasteModifier(event.modifierFlags)
             let editor = (event.window?.firstResponder ?? self.window.firstResponder) as? NSTextView
             if editor?.hasMarkedText() == true { return event }
-            if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "," {
+            let commandOnly = event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command
+            if commandOnly, event.charactersIgnoringModifiers == "," {
                 self.showSettings(); return nil
             }
-            if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "w" { self.hideWindow(); return nil }
+            if commandOnly, event.charactersIgnoringModifiers == "w" { self.hideWindow(); return nil }
+            func editorEvent(_ editor: NSTextView) -> NSEvent? {
+                guard event.modifierFlags.contains(.command) else { return event }
+                switch event.charactersIgnoringModifiers {
+                case "a": editor.selectAll(nil); return nil
+                case "c": editor.copy(nil); return nil
+                case "x": editor.cut(nil); return nil
+                case "v": editor.paste(nil); return nil
+                default: return event
+                }
+            }
             if let menu = self.model.transformMenu {
                 switch event.keyCode {
-                case 53: self.model.transformMenu = nil; self.window.makeFirstResponder(nil)
+                case 53: self.model.transformMenu = nil
                 case 125, 126: menu.move(event.keyCode == 125 ? 1 : -1)
                 case 36, 76: if let action = menu.selected { self.model.applyTransform(action) }
-                default: return event
+                default: if let editor { return editorEvent(editor) } else { return event }
                 }
                 return nil
             }
@@ -117,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             if self.model.renamingID != nil, event.keyCode == 53 { self.model.renamingID = nil; self.window.makeFirstResponder(nil); return nil }
             if self.model.previewID != nil, event.keyCode == 53 || (event.keyCode == 49 && self.model.editingClipID == nil) {
-                self.model.closePreview(); self.window.makeKey(); return nil
+                self.model.closePreview(); (self.toolPanel ?? self.window).makeKey(); return nil
             }
             if let context = self.model.copyContext {
                 guard self.model.previewID == nil else { return event }
@@ -277,11 +298,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             openSettings: { [weak self] in self?.showSettings() },
             enableCapture: { [weak self] in self?.enableCapture() },
             paste: { [weak self] clips, plain in self?.paste(clips, forcePlain: plain) }))
+        toolObserver = model.$transformMenu.combineLatest(model.$copyContext)
+            .sink { [weak self] menu, context in
+                let accessory = menu.map(ShelfAccessory.transform) ?? context.map(ShelfAccessory.nearby)
+                self?.presentTool(accessory)
+            }
         privacyObserver = model.preferences.$showInScreenSharing.sink { [weak self] visible in
+            self?.toolPanel?.sharingType = visible ? .readOnly : .none
             self?.window?.sharingType = visible ? .readOnly : .none
             self?.settingsWindow?.sharingType = visible ? .readOnly : .none
             self?.stackPanel?.sharingType = visible ? .readOnly : .none
         }
+    }
+    private func presentTool(_ accessory: ShelfAccessory?) {
+        if let old = toolPanel {
+            window.removeChildWindow(old)
+            old.orderOut(nil)
+            toolPanel = nil
+            if window.isVisible && !hiding { window.makeKey(); window.makeFirstResponder(nil) }
+        }
+        guard let accessory, !hiding, let screen = window.screen else { return }
+        let frame = ShelfGeometry.tool(above: restingFrame, visible: screen.visibleFrame, size: accessory.size(shelfWidth: restingFrame.width))
+        let panel = ShelfPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = false
+        panel.level = window.level
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.sharingType = window.sharingType
+        let host = NSHostingView(rootView: ShelfToolPanel(model: model, accessory: accessory,
+            paste: { [weak self] clips, plain in self?.paste(clips, forcePlain: plain) }))
+        host.sizingOptions = []
+        panel.contentView = host
+        toolPanel = panel
+        window.addChildWindow(panel, ordered: .above)
+        panel.makeKeyAndOrderFront(nil)
     }
     private func enableCapture() {
         guard model.demo else { return }
@@ -362,7 +415,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 let modifiers = event.flags.intersection([.maskCommand, .maskShift, .maskControl, .maskAlternate])
                 if type == .keyDown, modifiers == .maskCommand,
                    event.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_ANSI_V),
-                   !delegate.window.isKeyWindow, delegate.settingsWindow?.isKeyWindow != true,
+                   !delegate.window.isKeyWindow, delegate.toolPanel?.isKeyWindow != true, delegate.settingsWindow?.isKeyWindow != true,
                    NSWorkspace.shared.frontmostApplication?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
                     if event.getIntegerValueField(.keyboardEventAutorepeat) != 0, delegate.model.stackMode { return nil }
                     // shortcut: advances on ⌘V, even if the destination cannot paste; add acknowledgement if recovery is needed.
@@ -496,11 +549,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     private func hideWindow(completion: (() -> Void)? = nil) {
         guard window.isVisible, !hiding else { completion?(); return }
+        hiding = true
         model.updateQuickPasteModifier([])
         model.transformMenu = nil
         model.closeCopyContext()
         model.renamingID = nil
-        hiding = true
         transitionID += 1
         let current = transitionID
         animate(to: ShelfGeometry.hidden(from: restingFrame), alpha: 0) { [weak self] in
@@ -530,6 +583,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func applicationWillTerminate(_ notification: Notification) {
         if let outsideMonitor { NSEvent.removeMonitor(outsideMonitor) }
+        if let shelfClickMonitor { NSEvent.removeMonitor(shelfClickMonitor) }
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         if let modifierMonitor { NSEvent.removeMonitor(modifierMonitor) }
         if let globalModifierMonitor { NSEvent.removeMonitor(globalModifierMonitor) }
@@ -551,6 +605,12 @@ private final class ShelfPanel: NSPanel {
 }
 
 enum ShelfGeometry {
+    static func tool(above shelf: NSRect, visible: NSRect, size: CGSize) -> NSRect {
+        let width = min(size.width, max(0, visible.width - 16))
+        let x = min(max(shelf.midX - width / 2, visible.minX + 8), visible.maxX - width - 8)
+        let y = shelf.maxY + 4
+        return NSRect(x: x, y: y, width: width, height: min(size.height, max(0, visible.maxY - y)))
+    }
     static func shown(in screen: NSRect) -> NSRect {
         NSRect(x: screen.minX + 16, y: screen.minY + 16, width: max(0, screen.width - 32), height: max(0, min(ShelfCardLayout.height + 84, screen.height - 32)))
     }

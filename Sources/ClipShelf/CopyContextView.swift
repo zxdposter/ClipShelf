@@ -69,7 +69,7 @@ struct CopyContextView: View {
                                                           presentationID: context.anchorID, centered: true))
                 }.scrollIndicators(.hidden)
             }
-        }.task { await context.load(model.history) }
+        }.task { if context.entries.isEmpty { await context.load(model.history) } }
     }
 
     private func card(at position: Int) -> some View {

@@ -105,7 +105,8 @@ struct CopyContextTests {
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let host = NSHostingView(rootView: ShelfView(model: model, dismiss: {}, openSettings: {}, enableCapture: {}, paste: { _, _ in }))
+        let context = try #require(model.copyContext)
+        let host = NSHostingView(rootView: ShelfToolPanel(model: model, accessory: .nearby(context), paste: { _, _ in }))
         window.contentView = host
         host.layoutSubtreeIfNeeded()
         func scrolls(_ view: NSView) -> [NSScrollView] {

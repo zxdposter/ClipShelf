@@ -76,23 +76,7 @@ struct ShelfView: View {
                     }.scrollIndicators(.hidden)
             }
         }
-        .opacity(model.copyContext == nil ? 1 : 0)
-        .allowsHitTesting(model.copyContext == nil)
-        .accessibilityHidden(model.copyContext != nil)
-        .overlay {
-            if let context = model.copyContext {
-                CopyContextView(context: context, model: model, language: localization.language, paste: paste)
-            }
-        }
         .foregroundStyle(Color.primary).tint(ShelfDesign.accent).background { ShelfGlassBackground() }
-        .allowsHitTesting(model.transformMenu == nil)
-        .accessibilityHidden(model.transformMenu != nil)
-        .overlay {
-            if let menu = model.transformMenu {
-                Color.black.opacity(0.12).onTapGesture { model.transformMenu = nil }
-                PasteTransformPanel(menu: menu, apply: { model.applyTransform($0) }, dismiss: { model.transformMenu = nil })
-            }
-        }
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .animation(motion, value: model.selectedBoardID)
         .animation(motion, value: model.history.boards)
@@ -254,7 +238,7 @@ struct ShelfView: View {
         .shadow(color: .black.opacity(model.searchShown ? 0.035 : 0), radius: 3, y: 1)
         .animation(searchMotion, value: model.searchShown)
         .background {
-            SourceSuggestionPanel(isPresented: model.searchShown && !model.suggestedSourceApps.isEmpty,
+            SourceSuggestionPanel(isPresented: model.transformMenu == nil && model.copyContext == nil && model.searchShown && !model.suggestedSourceApps.isEmpty,
                                   visibleInSharing: model.preferences.showInScreenSharing) {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(model.suggestedSourceApps.enumerated()), id: \.element.id) { index, app in

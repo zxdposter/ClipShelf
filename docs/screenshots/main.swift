@@ -98,7 +98,8 @@ import ClipboardCore
         model.history = history
         model.resetSelection()
         model.showCopyContext(guide)
-        try await shot("nearby-copies", shelf(), width: 1312, height: 336)
+        guard let context = model.copyContext else { throw CocoaError(.featureUnsupported) }
+        try await shot("nearby-copies", ShelfToolPanel(model: model, accessory: .nearby(context), paste: { _, _ in }), width: 1312, height: 336)
         guard model.copyContext?.occurrences == [0, 2], model.copyContext?.index == 2 else { throw CocoaError(.featureUnsupported) }
         model.closeCopyContext()
         history.linkApp("com.apple.Safari", to: travel.id)
@@ -107,8 +108,12 @@ import ClipboardCore
         guard model.selectedBoardID == travel.id else { throw CocoaError(.featureUnsupported) }
         try await shot("linked-collection", shelf(), width: 800, height: 336)
         model.prepareForApp(bundleID: nil, name: nil)
-        model.transformMenu = PasteTransformMenu(guide)
-        try await shot("transform", shelf(), width: 1056, height: 336)
+        let menu = PasteTransformMenu(guide)
+        model.transformMenu = menu
+        try await shot("transform", VStack(spacing: 4) {
+            ShelfToolPanel(model: model, accessory: .transform(menu), paste: { _, _ in }).frame(width: 376, height: 254)
+            shelf().frame(height: 336)
+        }, width: 1056, height: 594)
         model.transformMenu = nil
     }
     func hasPendingImageAnalysis(in view: NSView) -> Bool {
