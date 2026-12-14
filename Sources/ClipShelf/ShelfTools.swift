@@ -5,7 +5,10 @@ import ClipboardCore
 private typealias ToolState<Value> = SwiftUI.State<Value>
 
 enum ShelfTool {
-    case smart(Pinboard?), template(String)
+    case smart(Pinboard?), template(String), merge([Clip])
+    static func canMerge(_ clips: [Clip]) -> Bool {
+        clips.count > 1 && clips.allSatisfy { [.text, .link, .color].contains($0.kind) }
+    }
 }
 
 struct PasteTemplate {
@@ -22,6 +25,39 @@ struct PasteTemplate {
     func render(_ values: [String: String]) -> String {
         source.replacing(Self.token) { match in
             values[String(match.1).trimmingCharacters(in: .whitespaces)] ?? String(match.0)
+        }
+    }
+}
+
+struct MergeOptions {
+    enum Format: String, CaseIterable {
+        case plain = "普通文本", markdown = "Markdown", numbered = "编号列表", json = "JSON"
+    }
+    var format = Format.plain
+    var separator = "\n"
+    var custom = ""
+    var unique = false
+    var stripEmpty = false
+
+    func render(_ cards: [String]) -> String {
+        var seen = Set<String>()
+        let parts = cards.compactMap { text -> String? in
+            let value = stripEmpty ? text.components(separatedBy: .newlines).filter {
+                !$0.trimmingCharacters(in: .whitespaces).isEmpty
+            }.joined(separator: "\n") : text
+            guard !value.isEmpty, !unique || seen.insert(value).inserted else { return nil }
+            return value
+        }
+        switch format {
+        case .plain: return parts.joined(separator: separator == "custom" ? custom : separator)
+        case .markdown, .numbered:
+            return parts.enumerated().map { index, text in
+                let prefix = format == .markdown ? "- " : "\(index + 1). "
+                return prefix + text.replacingOccurrences(of: "\n", with: "\n" + String(repeating: " ", count: prefix.count))
+            }.joined(separator: "\n")
+        case .json:
+            guard let data = try? JSONEncoder().encode(parts) else { return "" }
+            return String(decoding: data, as: UTF8.self)
         }
     }
 }
@@ -70,6 +106,7 @@ struct ShelfToolPanel: View {
             switch tool {
             case .smart(let board): RuleEditor(model: model, board: board)
             case .template(let text): TemplateEditor(model: model, source: text)
+            case .merge(let clips): MergeEditor(model: model, clips: clips)
             }
         }
         .padding(16).frame(maxWidth: 760, maxHeight: 276)
@@ -185,5 +222,51 @@ private struct TemplateEditor: View {
         }
         Text(L("保存保留占位符，复制或粘贴使用预览结果。")).font(.caption).foregroundStyle(.secondary)
         TextResult(model: model, text: keys.contains(where: { values[$0]?.isEmpty != false }) ? "" : result, save: source)
+    }
+}
+
+private struct MergeEditor: View {
+    let model: ClipboardModel
+    @ToolState var clips: [Clip]
+    @ToolState private var options = MergeOptions()
+
+    var body: some View {
+        let result = options.render(clips.map(\.text))
+        HStack {
+            Text(L("合并粘贴")).font(.headline)
+            Button(L("反转顺序")) { clips.reverse() }
+            Toggle(L("去除重复项"), isOn: $options.unique)
+            Toggle(L("移除空行"), isOn: $options.stripEmpty)
+            Spacer()
+            Picker(L("格式"), selection: $options.format) {
+                ForEach(MergeOptions.Format.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
+            }.frame(width: 180)
+        }
+        HStack {
+            VStack {
+                List {
+                    ForEach(clips) { clip in
+                        HStack {
+                            Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
+                            Text(verbatim: clip.text).lineLimit(1)
+                        }
+                    }.onMove { clips.move(fromOffsets: $0, toOffset: $1) }
+                }.listStyle(.plain)
+                if options.format == .plain {
+                    HStack {
+                        Picker(L("分隔符"), selection: $options.separator) {
+                            Text(L("换行")).tag("\n")
+                            Text(L("空格")).tag(" ")
+                            Text(L("逗号")).tag(",")
+                            Text("Tab").tag("\t")
+                            Text(L("自定义")).tag("custom")
+                        }
+                        if options.separator == "custom" { TextField(L("分隔符"), text: $options.custom) }
+                    }
+                }
+            }
+            PreviewText(text: result)
+        }
+        TextResult(model: model, text: result, save: result)
     }
 }

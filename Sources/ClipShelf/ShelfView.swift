@@ -559,7 +559,9 @@ private struct ClipCard: View {
                 Button(L("以纯文本粘贴"), action: pastePlain).keyboardShortcut(.return, modifiers: .shift)
                 Button(L("转换后粘贴…")) { model.transformMenu = PasteTransformMenu(clip) }.keyboardShortcut("k")
                 let targets = model.targets(for: clip)
-                if targets.count == 1 && [.text, .link].contains(clip.kind) {
+                if ShelfTool.canMerge(targets) {
+                    Button(L("合并粘贴…")) { model.tool = .merge(targets) }
+                } else if targets.count == 1 && [.text, .link].contains(clip.kind) {
                     Button(L("粘贴模板…")) { model.tool = .template(clip.text) }
                 }
                 Button(L("复制")) { model.copy(model.targets(for: clip)) }.keyboardShortcut("c")

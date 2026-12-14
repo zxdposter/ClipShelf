@@ -178,6 +178,7 @@ Copy a standalone six-digit HEX value such as `#3B82F6` to get a swatch. Filter 
 | --- | --- |
 | Paste a particular card | Hold **⌘** alone to reveal numbers and timestamps, then press **⌘1–9** |
 | Combine text | Select several text cards and press **Return**. ClipShelf joins them in shelf order with a line break between cards |
+| Customize a merge (development build) | Select text, link, or color cards and right-click **Merge and Paste…**. Drag to reorder, reverse the list, remove duplicate items or blank lines, and choose a separator, Markdown list, numbered list, or JSON array. Preview, then copy, paste, or save as a card |
 | Fill a form one field at a time | With the shelf closed, press **⇧⌘C** and copy each value. In the destination app, press **⌘V** once per field. Press **⇧⌘C** again to finish |
 | Queue existing cards | Select several cards and choose **… → Sequential Paste**. Reverse the queue or remove individual items as needed |
 

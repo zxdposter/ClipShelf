@@ -25,6 +25,22 @@ struct ShelfToolsTests {
         #expect(result == "2026 A A {{date}} {{uuid}}")
     }
 
+    @Test func mergePreservesOrderAndEscapesJSON() throws {
+        var options = MergeOptions()
+        options.separator = "custom"; options.custom = " / "
+        options.unique = true; options.stripEmpty = true
+        let input = ["b", "a\n \nc", "b", "\n"]
+        #expect(options.render(input) == "b / a\nc")
+        options.format = .numbered
+        #expect(options.render(input) == "1. b\n2. a\n   c")
+        options.format = .markdown
+        #expect(options.render(input) == "- b\n- a\n  c")
+        options.format = .json
+        let values = ["a\"b", "中文\nx", "\\"]
+        let decoded = try JSONDecoder().decode([String].self, from: Data(options.render(values).utf8))
+        #expect(decoded == values)
+    }
+
     @Test func smartMembershipIsDynamicAndDoesNotPinOrExposeRules() throws {
         let clip = Clip(kind: .text, text: "Demo", sourceName: "Notes", sourceBundle: "notes", items: [], identity: Data("Demo".utf8))
         var history = History(clips: [clip], boards: [])
