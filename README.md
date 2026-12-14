@@ -10,7 +10,7 @@
 
 macOS 14 or later · Local history · No account or subscription
 
-[**Download for Apple silicon**](https://github.com/zxdposter/ClipShelf/releases/download/v0.16.0/ClipShelf-0.16.0-macOS-arm64.dmg) · [**Download for Intel**](https://github.com/zxdposter/ClipShelf/releases/download/v0.16.0/ClipShelf-0.16.0-macOS-x86_64.dmg) · [0.16.0 release notes and ZIP files](https://github.com/zxdposter/ClipShelf/releases/tag/v0.16.0)
+[**Download for Apple silicon**](https://github.com/zxdposter/ClipShelf/releases/download/v0.17.0/ClipShelf-0.17.0-macOS-arm64.dmg) · [**Download for Intel**](https://github.com/zxdposter/ClipShelf/releases/download/v0.17.0/ClipShelf-0.17.0-macOS-x86_64.dmg) · [0.17.0 release notes and ZIP files](https://github.com/zxdposter/ClipShelf/releases/tag/v0.17.0)
 
 </div>
 
@@ -56,7 +56,7 @@ xattr -dr com.apple.quarantine /Applications/ClipShelf.app
 
 Direct and sequential paste need macOS Accessibility access. Use **Settings → General → Allow Direct Paste…** to open System Settings, then enable ClipShelf under Accessibility (called Device Control and Data Access on some systems). Browsing, searching, and copying work without this permission.
 
-## Paste templates (development build)
+## Paste templates
 
 Choose **… → New Paste Template…** or right-click a text or link card and choose **Paste Template…**. Try this example.
 
@@ -121,7 +121,7 @@ Each app can link to one collection. Multiple apps can share a collection. Right
 
 </details>
 
-## Smart collections (development build)
+## Smart collections
 
 Choose **… → New Smart Collection…**. Select Link, click **Choose Source Apps…**, select Safari and Google Chrome, then click **Done**. Enter `github.com` as the content filter and choose the last seven days. Links copied in either app appear when they also match the content and time filters.
 
@@ -159,7 +159,7 @@ Use **↑ ↓** to select a source suggestion or choose multiple apps from the f
 - **Files, folders, and image files** with an original path show it in the preview. Copy the path or click **Show in Finder**.
 - **Links** open with Space in a temporary web session with scrolling and back/forward navigation. This contacts the website without sharing your browser’s signed-in session.
 
-In the development build, the preview follows the image’s aspect ratio. Large images scale to fit the space above the shelf.
+The preview follows the image’s aspect ratio. Large images scale to fit the space above the shelf.
 
 <img src="docs/images/image-preview-en.jpg" width="820" alt="Matching text highlighted in the enlarged image preview">
 
@@ -182,7 +182,7 @@ Copy a standalone six-digit HEX value such as `#3B82F6` to get a swatch. Filter 
 | --- | --- |
 | Paste a particular card | Hold **⌘** alone to reveal numbers and timestamps, then press **⌘1–9** |
 | Combine text | Select several text cards and press **Return**. ClipShelf joins them in shelf order with a line break between cards |
-| Customize a merge (development build) | Select text, link, or color cards and right-click **Merge and Paste…**. Drag to reorder, reverse the list, remove duplicate items or blank lines, and choose a separator, Markdown list, numbered list, or JSON array. Preview, then copy, paste, or save as a card |
+| Customize a merge | Select text, link, or color cards and right-click **Merge and Paste…**. Drag to reorder, reverse the list, remove duplicate items or blank lines, and choose a separator, Markdown list, numbered list, or JSON array. Preview, then copy, paste, or save as a card |
 | Fill a form one field at a time | With the shelf closed, press **⇧⌘C** and copy each value. In the destination app, press **⌘V** once per field. Press **⇧⌘C** again to finish |
 | Queue existing cards | Select several cards and choose **… → Sequential Paste**. Reverse the queue or remove individual items as needed |
 
@@ -212,8 +212,8 @@ Numbering starts with the leftmost card that is more than half visible. Turn off
 | **⌘E** / **⌘R** | Edit the content / rename the card |
 | **Delete** / **⌘Z** | Delete or remove from a collection / undo |
 | **⇧⌘N** / **⌘← ⌘→** | Create a collection / switch collections |
-| **⌥⌘N** / **⌘T** | New smart collection / open paste template (development build) |
-| **⇧⌘M** / **⇧⌘K** | Merge selected cards / show nearby copies (development build) |
+| **⌥⌘N** / **⌘T** | New smart collection / open paste template |
+| **⇧⌘M** / **⇧⌘K** | Merge selected cards / show nearby copies |
 | **⌘,** / **Esc** | Open settings / go back or hide the shelf |
 
 <details>
@@ -221,7 +221,7 @@ Numbering starts with the leftmost card that is more than half visible. Turn off
 
 In **Settings → Keyboard Shortcuts**, change the shortcuts for opening the shelf, sequential paste, and switching collections. You can also change the modifiers for quick paste and plain text.
 
-The development build also lets you remap shelf shortcuts for search, creating collections, templates, merging, transforms, nearby copies, editing, and renaming. Click × to disable an individual shortcut.
+You can also remap shelf shortcuts for search, creating collections, templates, merging, transforms, nearby copies, editing, and renaming. Click × to disable an individual shortcut.
 
 <img src="docs/images/settings-shortcuts-en.jpg" width="720" alt="Keyboard shortcuts and paste modifiers">
 

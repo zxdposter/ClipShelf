@@ -10,7 +10,7 @@
 
 macOS 14 及以上 · 历史保存在本机 · 无需账号或订阅
 
-[**下载 Apple 芯片版**](https://github.com/zxdposter/ClipShelf/releases/download/v0.16.0/ClipShelf-0.16.0-macOS-arm64.dmg) · [**下载 Intel 版**](https://github.com/zxdposter/ClipShelf/releases/download/v0.16.0/ClipShelf-0.16.0-macOS-x86_64.dmg) · [0.16.0 更新说明与 ZIP](https://github.com/zxdposter/ClipShelf/releases/tag/v0.16.0)
+[**下载 Apple 芯片版**](https://github.com/zxdposter/ClipShelf/releases/download/v0.17.0/ClipShelf-0.17.0-macOS-arm64.dmg) · [**下载 Intel 版**](https://github.com/zxdposter/ClipShelf/releases/download/v0.17.0/ClipShelf-0.17.0-macOS-x86_64.dmg) · [0.17.0 更新说明与 ZIP](https://github.com/zxdposter/ClipShelf/releases/tag/v0.17.0)
 
 </div>
 
@@ -56,7 +56,7 @@ xattr -dr com.apple.quarantine /Applications/ClipShelf.app
 
 直接粘贴和顺序粘贴需要 macOS 辅助功能权限。在 **设置 → 通用 → 允许直接粘贴…** 打开系统设置，为 ClipShelf 开启「辅助功能」（部分系统显示为「设备控制与数据访问」）。未授权时仍可浏览、搜索和手动复制。
 
-## 粘贴模板（开发版）
+## 粘贴模板
 
 选择 **… → 新建粘贴模板…**，或右键文字、链接卡片选择 **粘贴模板…**。例如输入以下内容。
 
@@ -121,7 +121,7 @@ xattr -dr com.apple.quarantine /Applications/ClipShelf.app
 
 </details>
 
-## 智能收藏集（开发版）
+## 智能收藏集
 
 选择 **… → 新建智能收藏集…**。例如勾选「链接」，点击 **选择来源应用…**，搜索并勾选 Safari 和 Google Chrome，点击「完成」。内容填写 `github.com`，时间选择最近 7 天。任一指定应用复制的链接，只要同时满足内容和时间条件，就会出现在这里。
 
@@ -159,7 +159,7 @@ xattr -dr com.apple.quarantine /Applications/ClipShelf.app
 - **文件、文件夹和图片文件**有原始路径时，预览中可选中路径复制，或点击「在 Finder 中显示」。
 - **链接**按空格会在临时网页会话中打开，可以滚动和前进后退，不共享浏览器登录状态。打开预览会访问目标网站。
 
-开发版的图片预览按原图比例调整窗口，大图自动缩放到面板上方的可用空间。
+图片预览按原图比例调整窗口，大图自动缩放到面板上方的可用空间。
 
 <img src="docs/images/image-preview-zh.jpg" width="820" alt="图片预览中高亮的中文搜索结果">
 
@@ -182,7 +182,7 @@ xattr -dr com.apple.quarantine /Applications/ClipShelf.app
 | --- | --- |
 | 快速粘贴其中一张 | 单独按住 **⌘** 查看编号和时间，按 **⌘1–9** 粘贴对应卡片 |
 | 合并几段文字 | 多选文字卡片后按 **回车**。内容按面板顺序排列，段落之间换行 |
-| 自定义合并（开发版） | 多选文字、链接或颜色卡片，右键选择 **合并粘贴…**。拖动排序或反转顺序，去除重复项或空行，选择分隔符、Markdown 列表、编号列表或 JSON 数组。预览后可复制、粘贴或保存为卡片 |
+| 自定义合并 | 多选文字、链接或颜色卡片，右键选择 **合并粘贴…**。拖动排序或反转顺序，去除重复项或空行，选择分隔符、Markdown 列表、编号列表或 JSON 数组。预览后可复制、粘贴或保存为卡片 |
 | 逐项填写表单 | 面板收起时按 **⇧⌘C**，依次复制各项，在目标应用中每按一次 **⌘V** 粘贴一项。再次按 **⇧⌘C** 结束 |
 | 用已有记录建立队列 | 在面板中多选卡片，选择 **… → 顺序粘贴**。可以反转队列或移除单项 |
 
@@ -212,14 +212,14 @@ xattr -dr com.apple.quarantine /Applications/ClipShelf.app
 | **⌘E** / **⌘R** | 编辑内容 / 重命名卡片 |
 | **Delete** / **⌘Z** | 删除或移出收藏集 / 撤销 |
 | **⇧⌘N** / **⌘← ⌘→** | 新建收藏集 / 切换收藏集 |
-| **⌥⌘N** / **⌘T** | 新建智能收藏集 / 打开粘贴模板（开发版） |
-| **⇧⌘M** / **⇧⌘K** | 合并多选内容 / 查看前后复制记录（开发版） |
+| **⌥⌘N** / **⌘T** | 新建智能收藏集 / 打开粘贴模板 |
+| **⇧⌘M** / **⇧⌘K** | 合并多选内容 / 查看前后复制记录 |
 | **⌘,** / **Esc** | 打开设置 / 返回或收起面板 |
 
 <details>
 <summary>自定义快捷键、外观和登录启动</summary>
 
-在 **设置 → 键盘快捷键** 可更改呼出面板、顺序粘贴和切换收藏集的快捷键，以及快速粘贴和纯文本模式的修饰键。开发版还支持修改搜索、新建收藏集、粘贴模板、合并、转换、前后记录、编辑和重命名的面板快捷键。点击 × 可单独停用。
+在 **设置 → 键盘快捷键** 可更改呼出面板、顺序粘贴和切换收藏集的快捷键，以及快速粘贴和纯文本模式的修饰键。还可修改搜索、新建收藏集、粘贴模板、合并、转换、前后记录、编辑和重命名的面板快捷键。点击 × 可单独停用。
 
 <img src="docs/images/settings-shortcuts-zh.jpg" width="720" alt="键盘快捷键与粘贴修饰键设置">
 
