@@ -197,10 +197,6 @@ private struct RuleSourcePicker: View {
             }
             if apps.isEmpty { Text(L("没有找到匹配的内容")).foregroundStyle(.secondary) }
         }
-        HStack {
-            Text(L("已选 %@ 个来源应用", sources.count)).font(.caption)
-            TextField(L("来源应用或 Bundle ID，多个用逗号分隔"), text: $rule.apps)
-        }
     }
 }
 

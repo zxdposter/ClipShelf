@@ -281,7 +281,6 @@ final class AppLocalization: ObservableObject {
         "不限时间": "Any Time",
         "最近 %@ 天": "Last %@ Days",
         "不选则匹配所有类型": "Leave unchecked for all types",
-        "来源应用或 Bundle ID，多个用逗号分隔": "Source apps or bundle IDs, separated by commas",
         "选择来源应用…": "Choose Source Apps…",
         "搜索应用名称或 Bundle ID": "Search app names or bundle IDs",
         "不限来源": "Any Source",
